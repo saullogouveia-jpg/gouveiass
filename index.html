@@ -89,6 +89,10 @@ input[type=text],input[type=date],input[type=time],select{font:16px var(--f-body
 .topo{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .eu{width:76px;height:76px;object-fit:cover;border-radius:22px;border:3px solid var(--accent)}
 #extra-texto{flex-basis:100%}
+.mini{flex:1 1 120px}
+.pagoem{display:flex;align-items:center;gap:10px;padding-top:8px}
+.pagoem label{margin:0;white-space:nowrap}
+.field .pagoem label{margin:0}
 .compra{display:flex;align-items:center;gap:2px;padding-right:6px;border-bottom:1px solid var(--line)}
 .compra:last-child{border-bottom:0}
 .compra .row{flex:1;min-width:0;border:0;gap:8px;padding-right:4px}
@@ -339,6 +343,17 @@ function foraDeHora(){
   return `<div class="card"><form class="form" data-form="extra"><b style="flex-basis:100%">Comi fora de hora</b><input type="text" id="extra-texto" placeholder="O que você comeu" aria-label="O que você comeu" required><input type="time" id="extra-hora" aria-label="Que horas" value="${hhmm(new Date().getHours()*60+new Date().getMinutes())}"><select id="extra-dia" aria-label="Que dia"><option value="0">Hoje</option><option value="-1">Ontem</option></select><button class="primary">Anotar</button></form>${linhas.join("")}</div>`;
 }
 
+// tudo que já foi marcado como pago, de todos os meses
+function pagamentos(){
+  const feitos = Object.keys(dados).filter(k => k.startsWith("pagos-")).flatMap(k => { const d = dados[k]; return Object.keys(d.ids || {}).filter(id => d.ids[id]).map(id => {
+    const c = contas().find(x => x.id === id);
+    return {mes:k.slice(6), data:d.datas?.[id] || "", nome:c?.nome || d.nomes?.[id] || "Conta apagada", valor:d.valores?.[id] ?? c?.valor}; }); })
+    .sort((a,b) => b.data.localeCompare(a.data) || b.mes.localeCompare(a.mes));
+  if(!feitos.length) return "";
+  const mesPorExtenso = m => new Date(m+"-02T12:00").toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
+  return h2("Pagamentos feitos","extra")+`<div class="card">${feitos.map(x => `<div class="row"><span class="txt">${esc(x.nome)}<br><span class="qty">${x.data ? "pago em "+br(x.data)+" · " : ""}conta de ${mesPorExtenso(x.mes)}</span></span><span class="qty">${x.valor ? reais(x.valor) : ""}</span></div>`).join("")}</div>`;
+}
+
 const telas = {
   hoje(){
     const agora = new Date(), dia = doc("dia-"+iso()), feitos = dia.feitos || {}, agua = dia.agua || 0;
@@ -393,7 +408,8 @@ const telas = {
     return `<h1>Contas</h1><p class="sub">Toque na caixinha quando pagar.</p>
     <div class="seg"><button data-acao="mes" data-v="0" aria-pressed="${mesContas===0}">Este mês</button><button data-acao="mes" data-v="1" aria-pressed="${mesContas===1}">Próximo mês</button></div>
     <div class="stats">${stat(reais(soma(l)-pago), "falta pagar")}${stat(reais(pago), "já pago")}</div>
-    ${h2(nome.charAt(0).toUpperCase()+nome.slice(1),"extra")}<div class="card">${l.map(c => `<div class="field"><div style="display:flex;align-items:center">${check("pg-"+c.id,"extra",pagos[c.id],esc(c.nome),"","pago").replace('class="row"','class="row" data-conta')}<button class="link" data-acao="apagar-conta" data-v="${esc(c.id)}">apagar</button></div><div class="form" style="padding:8px 0 0"><input type="text" inputmode="decimal" id="cv-${esc(c.id)}" data-conta="valor" placeholder="Valor (R$)" aria-label="Valor de ${esc(c.nome)}" value="${esc(c.valor ?? "")}"><input type="text" inputmode="numeric" id="cd-${esc(c.id)}" data-conta="dia" placeholder="Vence dia" aria-label="Dia do vencimento de ${esc(c.nome)}" value="${esc(c.dia ?? "")}"></div></div>`).join("")}</div>
+    ${h2(nome.charAt(0).toUpperCase()+nome.slice(1),"extra")}<div class="card">${l.map(c => `<div class="field"><div style="display:flex;align-items:center">${check("pg-"+c.id,"extra",pagos[c.id],esc(c.nome),"","pago").replace('class="row"','class="row" data-conta')}<button class="link" data-acao="apagar-conta" data-v="${esc(c.id)}">apagar</button></div>${pagos[c.id] ? `<div class="pagoem"><label for="pd-${esc(c.id)}">Pago em</label><input type="date" id="pd-${esc(c.id)}" data-pagoem="${esc(c.id)}" value="${esc(doc("pagos-"+mes).datas?.[c.id] || "")}" max="${iso()}"></div>` : ""}<div class="form" style="padding:8px 0 0"><label class="mini">Valor (R$)<input type="text" inputmode="decimal" id="cv-${esc(c.id)}" data-conta="valor" placeholder="Valor (R$)" aria-label="Valor de ${esc(c.nome)}" value="${esc(c.valor ?? "")}"></label><label class="mini">Vence dia<input type="text" inputmode="numeric" id="cd-${esc(c.id)}" data-conta="dia" placeholder="Vence dia" aria-label="Dia do vencimento de ${esc(c.nome)}" value="${esc(c.dia ?? "")}"></label></div></div>`).join("")}</div>
+    ${pagamentos()}
     ${baixar ? `<div class="seg"><button class="primary" data-acao="contas-calendario" ${l.some(c => c.dia) ? "" : "disabled"}>Pôr as contas no calendário</button></div>
     <p class="note" id="recado-contas">Entram só as contas com dia de vencimento${l.some(c => !c.dia) ? " (falta o dia: "+esc(l.filter(c => !c.dia).map(c => c.nome).join(", "))+")" : ""}. Mudou alguma? Baixe de novo.</p>` : ""}
     <div class="card" style="margin-top:24px"><details id="d-mais"><summary style="--c:var(--line)">Mais opções: outro cartão e gastos</summary><div style="padding:0 0 4px"><form class="form" data-form="conta"><input type="text" id="conta-nome" placeholder="Ex.: outro cartão" aria-label="Nome da conta" maxlength="40" required><button class="primary">Adicionar</button></form></div>
@@ -471,7 +487,15 @@ document.addEventListener("change", e => {
   if(perfil) salvar("perfil", {[perfil]: ["parou","marca","bebeu"].includes(perfil) ? el.value.trim() : num(el.value)});
   if(acao === "compra") comprar(el.id.slice(2));
   if(acao === "refeicao") salvar(dia, {feitos:{...doc(dia).feitos, [el.id.slice(3)]: el.checked}});
-  if(acao === "pago") salvar("pagos-"+mesDe(mesContas), {ids:{...doc("pagos-"+mesDe(mesContas)).ids, [el.id.slice(3)]: el.checked}});
+  if(acao === "pago"){
+    const id = el.id.slice(3), chave = "pagos-"+mesDe(mesContas), antes = doc(chave), c = contas().find(x => x.id === id);
+    salvar(chave, {ids:{...antes.ids, [id]: el.checked}, datas:{...antes.datas, [id]: el.checked ? iso() : null},
+      nomes:{...antes.nomes, [id]: c?.nome || null}, valores:{...antes.valores, [id]: el.checked ? c?.valor ?? null : null}});
+  }
+  if(el.dataset.pagoem && el.value && el.value <= iso()){
+    const chave = "pagos-"+mesDe(mesContas);
+    salvar(chave, {datas:{...doc(chave).datas, [el.dataset.pagoem]: el.value}});
+  }
   if(el.dataset.conta){
     const campo = el.dataset.conta, n = num(el.value), v = campo === "dia" ? (n >= 1 && n <= 31 ? Math.floor(n) : null) : n;
     salvar("contas", {lista: contas().map(c => c.id === el.id.slice(3) ? {...c, [campo]: v} : c)});
