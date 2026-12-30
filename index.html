@@ -189,8 +189,11 @@ const stat = (v, r) => `<div class="stat"><strong>${v}</strong><span>${r}</span>
 let sugestao = null, baixar = null, instalar = false, desktop = null;
 const nativo = window.Nativo || null;   // só existe no app Android
 function economia(){
-  const p = doc("perfil"), d = diasSemFumar();
-  return d !== null && p.preco && p.cigarros ? d*p.cigarros/20*p.preco : null;
+  const p = doc("perfil");
+  if(!p.parou || !p.preco || !p.cigarros) return null;
+  // uma recaída não apaga o que já foi economizado: desconta só o dia em que fumou
+  const dias = Math.max(0, diasDesde(p.parou) - registros("fumei").filter(r => r.data > p.parou).length);
+  return dias*p.cigarros/20*p.preco;
 }
 const CONTAS_INICIAIS = [{id:"aluguel",nome:"Aluguel"},{id:"luz",nome:"Conta de luz"},{id:"cartao",nome:"Cartão de crédito"},{id:"internet",nome:"Internet"}];
 const contas = () => doc("contas").lista || CONTAS_INICIAIS;
@@ -241,7 +244,11 @@ function calendario(){
 }
 
 const diasDesde = d => d ? Math.max(0, Math.round((new Date(iso()) - new Date(d)) / 864e5)) : null;
-const diasSemFumar = () => diasDesde(doc("perfil").parou);
+// "fumei" e "bebi" guardam os dias anotados; a contagem parte do mais recente
+const INICIO = {fumei:"parou", bebi:"bebeu"};
+const registros = c => doc("perfil")[c] || [];
+const datasDe = c => [...new Set([doc("perfil")[INICIO[c]], ...registros(c).map(r => r.data)].filter(Boolean))].sort();
+const diasSemFumar = () => diasDesde(datasDe("fumei").at(-1));
 
 const campo = (id, rotulo, tipo, valor) => `<div class="field"><label for="${id}">${rotulo}</label><input type="${tipo==="date"?"date":"text"}" ${tipo==="number"?'inputmode="decimal"':""} id="${id}" data-perfil="${id}" value="${esc(valor ?? "")}" ${tipo==="date"?`max="${iso()}"`:""} ${pronto?"":"disabled"}></div>`;
 const diaRel = n => { const h = new Date(); return new Date(h.getFullYear(), h.getMonth(), h.getDate()+n, 12); };
@@ -270,6 +277,16 @@ function graficoPeso(pesos){
 }
 
 const formSono = () => `<form data-form="sono"><div class="field"><label for="sono-de">Larguei o celular às</label><input type="time" id="sono-de" value="${sugestao?.de || ""}" required></div><div class="field"><label for="sono-ate">Voltei a usar às</label><input type="time" id="sono-ate" value="${sugestao?.ate || ""}" required></div><div class="form"><button class="primary">Salvar sono</button></div></form>`;
+
+function contador(c){
+  const fumo = c === "fumei", datas = datasDe(c), ultima = datas.at(-1), n = diasDesde(ultima);
+  if(!ultima) return `<div class="card">${campo(INICIO[c], fumo ? "Último cigarro" : "Última vez que você bebeu", "date", "")}</div>`;
+  const nome = fumo ? esc(doc("perfil").marca || "fumar") : "beber", poupado = fumo ? economia() : null;
+  const lista = [...registros(c)].reverse().map(r => { const antes = datas.filter(d => d < r.data).at(-1), sem = antes ? Math.round((new Date(r.data) - new Date(antes)) / 864e5) - 1 : null;
+    return `<div class="row"><span class="txt">${br(r.data)}: ${fumo ? "fumei" : "bebi"}${r.oque ? " "+esc(r.oque) : ""}${sem === null ? "" : `<br><span class="qty">depois de ${sem} ${sem === 1 ? "dia" : "dias"} sem</span>`}</span><button class="link" data-acao="apagar-vez" data-v="${c}|${r.data}">apagar</button></div>`; }).join("");
+  return `<div class="card"><div class="row"><span class="txt"><b style="--c:var(--verde)">${n === 1 ? "dia" : "dias"} sem ${nome}</b><span class="qty">desde ${br(ultima)}${poupado === null ? "" : " · "+reais(poupado)+" economizados"}</span></span><span style="font:700 32px var(--f-title)">${n}</span></div>
+  <details id="d-${c}"><summary style="--c:var(--verde)">${fumo ? "Fumei de novo" : "Bebi"} (anotar o dia)</summary><form class="form" data-form="${c}"><input type="date" id="${c}-data" value="${iso()}" max="${iso()}" aria-label="Dia">${fumo ? "" : `<input type="text" id="bebi-oque" placeholder="O que bebeu (opcional)" aria-label="O que bebeu">`}<button class="primary">Anotar</button></form>${lista}</details></div>`;
+}
 
 const telas = {
   hoje(){
@@ -335,8 +352,7 @@ const telas = {
     const hoje = new Date(), segunda = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()-(hoje.getDay()+6)%7);
     const semana = Array.from({length:7}, (_,i) => { const d = new Date(segunda); d.setDate(d.getDate()+i); const data = iso(d); return {data, nome:DIAS[d.getDay()].slice(0,3), feito:!!doc("dia-"+data).caminhou}; });
     const andou = semana.filter(d => d.feito).length;
-    const fumo = diasSemFumar(), poupado = economia(), seco = diasDesde(p.bebeu);
-    const total = (d, texto, extra="") => `<div class="row"><span class="txt"><b style="--c:var(--verde)">${texto}</b>${extra}</span><span class="qty" style="font-size:28px;color:var(--ink);font-weight:700">${d ?? "–"}</span></div>`;
+    const fumo = diasSemFumar(), seco = diasDesde(datasDe("bebi").at(-1));
     const vazio = t => `<div class="row"><span class="txt" style="color:var(--muted)">${t}</span></div>`;
     return `<h1>Progresso</h1><p class="sub">Sua saúde e o que você está cortando.</p>
     <div class="stats">${stat(pesoAtual() ? kg(pesoAtual())+" kg" : "–", pesos.length ? "peso"+(dif === null ? " atual" : ", "+sinal(dif)) : "peso estimado")}${stat(andou+" / 3", "caminhadas: feitas / meta")}${stat(fumo ?? "–", "dias sem fumar")}${stat(seco ?? "–", "dias sem beber")}</div>
@@ -346,9 +362,8 @@ const telas = {
     ${h2("Saúde: peso","prot")}<div class="card"><form class="form" data-form="peso"><input type="text" inputmode="decimal" id="novo-peso" placeholder="Peso (kg)" aria-label="Peso em quilos" required><input type="date" id="peso-data" value="${iso()}" max="${iso()}" aria-label="Dia da pesagem"><button class="primary">Anotar</button></form><details id="d-peso"><summary style="--c:var(--prot)">Histórico (${pesos.length} ${pesos.length === 1 ? "pesagem" : "pesagens"})</summary>${pesos.length ? graficoPeso(pesos) : vazio("Nenhuma pesagem anotada ainda.")}${pesos.map((x,i,l) => ({...x, muda: i ? x.kg-l[i-1].kg : null})).reverse().map(x => `<div class="row"><span class="txt">${br(x.data)}${x.muda === null ? "" : `<br><span class="qty">${sinal(x.muda)}</span>`}</span><span class="qty">${kg(x.kg)} kg</span><button class="link" data-acao="apagar-peso" data-v="${x.data}">apagar</button></div>`).join("")}</details></div>
     ${h2("Saúde: sono","fruta", sonos.length ? "média "+horas(sonos.reduce((t,x) => t+x.h,0)/sonos.length) : "")}<div class="card">${formSono()}${sonos.length ? [...sonos].reverse().map(x => `<div class="row"><span class="txt">${br(x.data)}<br><span class="qty">${x.de} às ${x.ate}</span></span><span class="qty">${horas(x.h)}</span></div>`).join("") : ""}</div>
 
-    ${h2("Vícios: cigarro","verde")}<div class="card">${total(fumo, `${fumo === 1 ? "dia" : "dias"} sem ${esc(p.marca || "fumar")}`, poupado === null ? "" : reais(poupado)+" economizados")}
-    <details id="d-cigarro"><summary style="--c:var(--verde)">Mudar dados do cigarro</summary>${campo("parou","Dia do último cigarro","date",p.parou)}${campo("marca","Marca que você fumava","text",p.marca)}${campo("preco","Preço do maço (R$)","number",p.preco)}${campo("cigarros","Quantos cigarros por dia","number",p.cigarros)}</details></div>
-    ${h2("Vícios: bebida","verde")}<div class="card">${seco === null ? campo("bebeu","Última vez que você bebeu","date","") : total(seco, `${seco === 1 ? "dia" : "dias"} sem beber`)+`<details id="d-bebida"><summary style="--c:var(--verde)">Mudar a data (bebi de novo)</summary>${campo("bebeu","Última vez que você bebeu","date",p.bebeu)}</details>`}</div>
+    ${h2("Vícios: cigarro","verde")}${contador("fumei")}
+    ${h2("Bebida","verde")}${contador("bebi")}
     <p class="note">Antes de treino pesado, faça um check-up de pressão, glicose e colesterol. O cardápio é um ponto de partida (cerca de 2.000 kcal) e não substitui nutricionista.</p>`;
   }
 };
@@ -387,6 +402,7 @@ document.addEventListener("click", e => {
   if(acao === "confirmar-acabou"){ confirmando = null; acabou(v); }
   if(acao === "cancelar-acabou"){ confirmando = null; desenhar(); }
   if(acao === "andar") salvar("dia-"+v, {caminhou: !doc("dia-"+v).caminhou});
+  if(acao === "apagar-vez"){ const [c, data] = v.split("|"); salvar("perfil", {[c]: registros(c).filter(r => r.data !== data)}); }
   if(acao === "apagar-peso") salvar("peso", {lista: doc("peso").lista.filter(i => i.data !== v)});
   if(acao === "apagar-gasto") salvar("gastos", {lista: doc("gastos").lista.filter(i => i.id !== v)});
 });
@@ -409,7 +425,7 @@ document.addEventListener("submit", e => {
   e.preventDefault();
   if(!pronto) return;
   const f = e.target.dataset.form, val = id => document.getElementById(id).value.trim();
-  if(f === "peso" || f === "sono") document.activeElement?.blur();   // fecha o teclado, que cobre as abas
+  if(f === "peso" || f === "sono" || f in INICIO) document.activeElement?.blur();   // fecha o teclado, que cobre as abas
   const limpar = (...ids) => ids.forEach(id => document.getElementById(id).value = "");
   if(f === "item"){
     const nome = val("novo-item"); if(!nome) return;
@@ -433,6 +449,12 @@ document.addEventListener("submit", e => {
     const nome = val("conta-nome"); if(!nome) return;
     limpar("conta-nome");
     salvar("contas", {lista:[...contas(), {id:"c"+Date.now(), nome}]});
+  }
+  if(f in INICIO){
+    const data = val(f+"-data") || iso(); if(data > iso()) return;
+    const oque = f === "bebi" ? val("bebi-oque") : "";
+    limpar(...(f === "bebi" ? ["bebi-data","bebi-oque"] : ["fumei-data"]));
+    salvar("perfil", {[f]: [...registros(f).filter(r => r.data !== data), {data, ...(oque && {oque})}].sort((a,b) => a.data.localeCompare(b.data))});
   }
   if(f === "peso"){
     const kg = num(val("novo-peso")); if(!kg) return;
