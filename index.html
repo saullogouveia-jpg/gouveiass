@@ -249,18 +249,17 @@ const diasDesde = d => d ? Math.max(0, Math.round((new Date(iso()) - new Date(d)
 const diasSemFumar = () => diasDesde(doc("perfil").parou);
 
 const campo = (id, rotulo, tipo, valor) => `<div class="field"><label for="${id}">${rotulo}</label><input type="${tipo==="date"?"date":"text"}" ${tipo==="number"?'inputmode="decimal"':""} id="${id}" data-perfil="${id}" value="${esc(valor ?? "")}" ${tipo==="date"?`max="${iso()}"`:""} ${pronto?"":"disabled"}></div>`;
-// foco no dia: caminhou ou marcou pelo menos 3 refeições
-const focoNoDia = data => { const d = doc("dia-"+data); return !!d.caminhou || Object.values(d.feitos || {}).filter(Boolean).length >= 3; };
+// assiduidade conta só treino (caminhada): refeição é todo dia, não entra
+const treinou = data => !!doc("dia-"+data).caminhou;
 const diaRel = n => { const h = new Date(); return new Date(h.getFullYear(), h.getMonth(), h.getDate()+n, 12); };
 const segundaDe = semanas => -((new Date().getDay()+6)%7) - 7*semanas;   // deslocamento até a segunda-feira
 
 function assiduidade(){
-  const ini = segundaDe(3), dias = Array.from({length:28}, (_,i) => { const d = diaRel(ini+i), data = iso(d); return {data, num:d.getDate(), foco:focoNoDia(data), futuro:data > iso(), hoje:data === iso()}; });
-  let seguidos = 0;
-  for(let n = focoNoDia(iso()) ? 0 : -1; n > -400 && focoNoDia(iso(diaRel(n))); n--) seguidos++;
-  const total = dias.filter(d => d.foco && !d.futuro).length;
-  return `${h2("Assiduidade","accent","últimas 4 semanas")}<div class="stats">${stat(total, total === 1 ? "dia com foco" : "dias com foco")}${stat(seguidos, seguidos === 1 ? "dia seguido" : "dias seguidos")}</div>
-  <div class="card"><div class="cal">${["S","T","Q","Q","S","S","D"].map(l => `<b>${l}</b>`).join("")}${dias.map(d => `<i class="${d.foco && !d.futuro ? "sim" : ""}${d.futuro ? " depois" : ""}${d.hoje ? " hoje" : ""}" title="${br(d.data)}${d.foco ? ": com foco" : ""}">${d.num}</i>`).join("")}</div><p class="ajuda">Pinta o dia em que você caminhou ou marcou pelo menos 3 refeições.</p></div>`;
+  const ini = segundaDe(3), dias = Array.from({length:28}, (_,i) => { const d = diaRel(ini+i), data = iso(d); return {data, num:d.getDate(), feito:treinou(data) && data <= iso(), futuro:data > iso(), hoje:data === iso()}; });
+  const total = dias.filter(d => d.feito).length;
+  const naMeta = [0,7,14,21].filter(i => dias.slice(i,i+7).filter(d => d.feito).length >= 3).length;
+  return `${h2("Assiduidade","accent","últimas 4 semanas")}<div class="stats">${stat(total, total === 1 ? "dia de caminhada" : "dias de caminhada")}${stat(naMeta+" / 4", "semanas na meta")}</div>
+  <div class="card"><div class="cal">${["S","T","Q","Q","S","S","D"].map(l => `<b>${l}</b>`).join("")}${dias.map(d => `<i class="${d.feito ? "sim" : ""}${d.futuro ? " depois" : ""}${d.hoje ? " hoje" : ""}" title="${br(d.data)}${d.feito ? ": caminhou" : ""}">${d.num}</i>`).join("")}</div><p class="ajuda">Pinta o dia em que você caminhou. A meta é 3 por semana.</p></div>`;
 }
 
 function graficoCaminhadas(){
