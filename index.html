@@ -192,7 +192,7 @@ function economia(){
   const p = doc("perfil");
   if(!p.parou || !p.preco || !p.cigarros) return null;
   // uma recaída não apaga o que já foi economizado: desconta só o dia em que fumou
-  const dias = Math.max(0, diasDesde(p.parou) - registros("fumei").filter(r => r.data > p.parou).length);
+  const dias = Math.max(0, diasDesde(p.parou) - registros("fumei").filter(r => r.data >= p.parou).length);
   return dias*p.cigarros/20*p.preco;
 }
 const CONTAS_INICIAIS = [{id:"aluguel",nome:"Aluguel"},{id:"luz",nome:"Conta de luz"},{id:"cartao",nome:"Cartão de crédito"},{id:"internet",nome:"Internet"}];
@@ -247,8 +247,11 @@ const diasDesde = d => d ? Math.max(0, Math.round((new Date(iso()) - new Date(d)
 // "fumei" e "bebi" guardam os dias anotados; a contagem parte do mais recente
 const INICIO = {fumei:"parou", bebi:"bebeu"};
 const registros = c => doc("perfil")[c] || [];
-const datasDe = c => [...new Set([doc("perfil")[INICIO[c]], ...registros(c).map(r => r.data)].filter(Boolean))].sort();
-const diasSemFumar = () => diasDesde(datasDe("fumei").at(-1));
+const maisDia = (d, n) => iso(new Date(new Date(d+"T12:00").getTime() + n*864e5));
+// no cigarro, "parou" é o primeiro dia limpo: o último cigarro foi na véspera
+const datasDe = c => { const ini = doc("perfil")[INICIO[c]]; return [...new Set([ini && c === "fumei" ? maisDia(ini, -1) : ini, ...registros(c).map(r => r.data)].filter(Boolean))].sort(); };
+// dias completos sem fumar (o de hoje ainda está correndo)
+const diasSemFumar = () => { const u = datasDe("fumei").at(-1); return u ? Math.max(0, diasDesde(u) - 1) : null; };
 
 const campo = (id, rotulo, tipo, valor) => `<div class="field"><label for="${id}">${rotulo}</label><input type="${tipo==="date"?"date":"text"}" ${tipo==="number"?'inputmode="decimal"':""} id="${id}" data-perfil="${id}" value="${esc(valor ?? "")}" ${tipo==="date"?`max="${iso()}"`:""} ${pronto?"":"disabled"}></div>`;
 const diaRel = n => { const h = new Date(); return new Date(h.getFullYear(), h.getMonth(), h.getDate()+n, 12); };
@@ -279,20 +282,20 @@ function graficoPeso(pesos){
 const formSono = () => `<form data-form="sono"><div class="field"><label for="sono-de">Larguei o celular às</label><input type="time" id="sono-de" value="${sugestao?.de || ""}" required></div><div class="field"><label for="sono-ate">Voltei a usar às</label><input type="time" id="sono-ate" value="${sugestao?.ate || ""}" required></div><div class="form"><button class="primary">Salvar sono</button></div></form>`;
 
 function contador(c){
-  const fumo = c === "fumei", datas = datasDe(c), ultima = datas.at(-1), n = diasDesde(ultima);
-  if(!ultima) return `<div class="card">${campo(INICIO[c], fumo ? "Último cigarro" : "Última vez que você bebeu", "date", "")}</div>`;
+  const fumo = c === "fumei", datas = datasDe(c), ultima = datas.at(-1), n = fumo ? diasSemFumar() : diasDesde(ultima);
+  if(!ultima) return `<div class="card">${campo(INICIO[c], fumo ? "Dia em que você parou de fumar" : "Última vez que você bebeu", "date", "")}</div>`;
   const nome = fumo ? esc(doc("perfil").marca || "fumar") : "beber", poupado = fumo ? economia() : null;
   const dias = n => n+(n === 1 ? " dia" : " dias");
   // dias limpos entre duas vezes (não conta o dia em que fumou/bebeu)
   const sem = (de, ate) => Math.max(0, Math.round((new Date(ate) - new Date(de)) / 864e5) - 1);
   // cada linha: quanto tempo ficou sem e em que dia parou a contagem
   const verbo = fumo ? "fumou" : "bebeu";
-  const lista = datas.map((d,i) => { const r = registros(c).find(x => x.data === d); if(!i && !r) return "";
-    const quando = `${verbo}${r?.oque ? " "+esc(r.oque) : ""} no dia ${br(d)}`;
-    const texto = i ? `<b style="display:block;font-size:17px">${dias(sem(datas[i-1], d))} sem ${fumo ? "fumar" : "beber"}</b><span class="qty">Aí ${quando}</span>` : quando[0].toUpperCase()+quando.slice(1);
-    return `<div class="row"><span class="txt">${texto}</span>${r ? `<button class="link" data-acao="apagar-vez" data-v="${c}|${d}">apagar</button>` : ""}</div>`; }).reverse().join("")
-    || `<div class="row"><span class="txt" style="color:var(--muted)">Nada anotado ainda.</span></div>`;
-  return `<div class="card"><div class="row"><span class="txt"><b style="--c:var(--verde)">${n === 1 ? "dia" : "dias"} sem ${nome}</b><span class="qty">desde ${br(ultima)}${poupado === null ? "" : " · "+reais(poupado)+" economizados"}</span></span><span style="font:700 32px var(--f-title)">${n}</span></div>
+  const lista = datas.map((d,i) => { const r = registros(c).find(x => x.data === d);
+    // a data inicial do cigarro é o dia em que PAROU, não um dia em que fumou
+    const quando = `${verbo}${r?.oque ? " "+esc(r.oque) : ""} no dia ${br(d)}`, frase = quando[0].toUpperCase()+quando.slice(1);
+    const texto = !r ? (fumo ? `Último cigarro no dia ${br(d)}<br><span class="qty">Parou no dia ${br(maisDia(d, 1))}</span>` : frase) : !i ? frase : `<b style="display:block;font-size:17px">${dias(sem(datas[i-1], d))} sem ${fumo ? "fumar" : "beber"}</b><span class="qty">Aí ${quando}</span>`;
+    return `<div class="row"><span class="txt">${texto}</span>${r ? `<button class="link" data-acao="apagar-vez" data-v="${c}|${d}">apagar</button>` : ""}</div>`; }).reverse().join("");
+  return `<div class="card"><div class="row"><span class="txt"><b style="--c:var(--verde)">${n === 1 ? "dia" : "dias"} sem ${nome}</b><span class="qty">${!fumo ? "desde "+br(ultima) : maisDia(ultima, 1) > iso() ? "fumou hoje" : "desde "+br(maisDia(ultima, 1))}${poupado === null ? "" : " · "+reais(poupado)+" economizados"}</span></span><span style="font:700 32px var(--f-title)">${n}</span></div>
   <details id="d-${c}"><summary style="--c:var(--verde)">${fumo ? "Fumei de novo" : "Bebi"} (anotar o dia)</summary><form class="form" data-form="${c}"><input type="date" id="${c}-data" value="${iso()}" max="${iso()}" aria-label="Dia">${fumo ? "" : `<input type="text" id="bebi-oque" placeholder="O que bebeu (opcional)" aria-label="O que bebeu">`}<button class="primary">Anotar</button></form></details><div class="row"><b class="txt">Histórico</b></div>${lista}</div>`;
 }
 
