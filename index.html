@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meu plano alimentar</title>
+<meta name="claude:search" content="App em português para organizar compras e refeições com frango, carne e ovo. Tem as refeições do dia, despensa de casa, lista de compras por grupo de alimento, cardápio da semana e registro de peso, gastos e dias sem fumar. Segue o tema claro ou escuro do aparelho.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Figtree:wght@400;500;700&display=swap">
+<style>
+/* Layout: app de uma coluna, abas fixas embaixo; cada grupo de alimento tem sua cor */
+:root{
+  color-scheme:light;
+  --bg:#f2f4f1; --surface:#fff; --ink:#18221d; --muted:#5b6a61; --line:#dfe5df; --accent:#1d6b4a; --on-accent:#fff;
+  --prot:#c2412d; --carb:#a86b00; --fib:#7a5a3a; --fruta:#b02a6b; --verde:#2f7d32; --extra:#3f6394;
+  --f-title:"Bricolage Grotesque",system-ui,sans-serif; --f-body:"Figtree",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  color-scheme:dark;
+  --bg:#101512; --surface:#19211c; --ink:#e8eee9; --muted:#9caea2; --line:#2a352e; --accent:#5ccf9a; --on-accent:#0c1a13;
+  --prot:#ff8a73; --carb:#f0b752; --fib:#cfa57d; --fruta:#f27db5; --verde:#86d188; --extra:#8fb4ea;
+}}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#101512; --surface:#19211c; --ink:#e8eee9; --muted:#9caea2; --line:#2a352e; --accent:#5ccf9a; --on-accent:#0c1a13;
+  --prot:#ff8a73; --carb:#f0b752; --fib:#cfa57d; --fruta:#f27db5; --verde:#86d188; --extra:#8fb4ea;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 var(--f-body);display:flex;flex-direction:column}
+main{flex:1;overflow-y:auto;padding:calc(env(safe-area-inset-top) + 18px) 16px 24px}
+.wrap{max-width:520px;margin:0 auto}
+h1{font:700 30px/1.1 var(--f-title)}
+.sub{color:var(--muted);margin-top:4px;font-size:15px}
+h2{font:700 18px/1.2 var(--f-title);margin:24px 0 8px;display:flex;align-items:center;gap:8px}
+h2::before{content:"";width:10px;height:22px;border-radius:4px;background:var(--c,var(--accent))}
+h2 small{margin-left:auto;font:500 13px var(--f-body);color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px;border-bottom:1px solid var(--line);width:100%}
+.row:last-child{border-bottom:0}
+label.row{cursor:pointer}
+input[type=checkbox]{appearance:none;width:26px;height:26px;border:2px solid var(--c,var(--accent));border-radius:8px;flex:none;display:grid;place-content:center;cursor:pointer}
+input[type=checkbox]:checked{background:var(--c,var(--accent))}
+input[type=checkbox]:checked::after{content:"✓";color:var(--surface);font-weight:700}
+input:checked~.txt{color:var(--muted);text-decoration:line-through}
+.txt{flex:1;min-width:0;overflow-wrap:anywhere}
+.txt b{display:block;font-weight:700;font-size:13px;color:var(--c,var(--accent))}
+.qty{color:var(--muted);font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+details{border-bottom:1px solid var(--line)}
+details:last-child{border-bottom:0}
+summary{padding:12px 14px;cursor:pointer;list-style:none;border-left:5px solid var(--c)}
+summary::-webkit-details-marker{display:none}
+summary span{display:block;color:var(--muted);font-size:13px}
+details p{padding:0 14px 14px 19px;color:var(--muted);font-size:15px}
+button{font:700 16px var(--f-body);min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+button.link{border:0;background:none;color:var(--muted);min-height:44px;padding:0 8px;font-weight:500}
+input[type=text],input[type=date],select{font:16px var(--f-body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;min-height:48px;padding:0 12px;width:100%;min-width:0}
+.form{display:flex;gap:8px;padding:12px 14px;flex-wrap:wrap}
+.form input{flex:1 1 120px}
+.field{padding:12px 14px;border-bottom:1px solid var(--line)}
+.field:last-child{border-bottom:0}
+.field label{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.stat strong{display:block;font:700 26px/1.2 var(--f-title);font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted);font-size:13px}
+.seg{display:flex;gap:8px;margin-top:16px}
+.seg button{flex:1}
+.seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.bar{height:8px;background:var(--line);border-radius:99px;margin-top:14px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.note{color:var(--muted);font-size:14px;margin-top:12px}
+#aviso{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:14px}
+nav{display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{border:0;border-radius:0;background:none;color:var(--muted);min-height:62px;padding:0;font-size:13px;border-top:3px solid transparent}
+nav button[aria-current=page]{color:var(--accent);border-top-color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main id="main"><div class="wrap"><p id="aviso">Carregando seus dados…</p><div id="tela"></div></div></main>
+<nav id="nav"></nav>
+<script>
+"use strict";
+const GRUPOS = {prot:"Proteína",carb:"Carboidrato",fib:"Fibra",fruta:"Frutas",verde:"Verduras e legumes",extra:"Extras"};
+const COMPRAS = {
+  mes:[
+    ["frango","prot","Frango (peito e sobrecoxa)","6 kg"],["moida","prot","Carne moída (patinho)","3 kg"],["bife","prot","Carne em bife","2 kg"],["ovos","prot","Ovos","3 cartelas de 30"],
+    ["arroz","carb","Arroz","2 kg"],["pao","carb","Pão integral (congele)","3 pacotes"],
+    ["feijao","fib","Feijão","2 kg"],["aveia","fib","Aveia","1 kg"],
+    ["azeite","extra","Azeite","500 ml"],["cafe","extra","Café",""],["temperos","extra","Alho, cebola e temperos",""]
+  ],
+  semana:[
+    ["banana","fruta","Banana","12"],["maca","fruta","Maçã","6"],["mamao","fruta","Mamão","1"],
+    ["alface","verde","Alface","1 pé"],["couve","verde","Couve","1 maço"],["tomate","verde","Tomate","1 kg"],["cenoura","verde","Cenoura","1 kg"],["abobrinha","verde","Abobrinha","3"],["brocolis","verde","Brócolis","1"],
+    ["raiz","carb","Batata-doce e mandioca","1,5 kg"],["iogurte","prot","Iogurte natural","8 potes"]
+  ]
+};
+const PRATOS = {
+  cafe:["carb","Ovos, pão integral e fruta","2 ovos mexidos ou cozidos, 2 fatias de pão, 1 fruta e café sem açúcar. No fim de semana dá pra trocar por panqueca: 2 ovos, 1 banana amassada e 2 colheres de aveia."],
+  lanche:["fruta","Iogurte, aveia e fruta","1 pote de iogurte natural, 2 colheres de aveia e 1 fruta picada."],
+  grelhado:["prot","Frango grelhado, arroz, feijão e salada","150 g de frango temperado com alho e sal, 4 colheres de arroz, 1 concha de feijão e salada à vontade."],
+  moida:["prot","Carne moída, arroz, feijão e cenoura","Refogue cebola e alho, doure a carne e junte a cenoura ralada no final."],
+  bife:["prot","Bife acebolado, arroz, feijão e couve","Sele o bife em frigideira bem quente, tire, doure a cebola. Refogue a couve em tiras por 2 minutos."],
+  strogonoff:["prot","Strogonoff leve de frango com arroz","Doure o frango em cubos, junte molho de tomate e desligue o fogo antes de misturar o iogurte natural (use 1 pote extra)."],
+  assado:["prot","Sobrecoxa assada com cenoura e mandioca","Sem pele, numa assadeira só: tempere tudo e asse por uns 50 minutos. Cozinhe a mandioca antes."],
+  desfiado:["prot","Frango desfiado com batata-doce","Cozinhe bastante frango na pressão no domingo. Na hora, é só refogar com tomate."],
+  salada:["verde","Salada de frango desfiado","Frango desfiado, cenoura ralada, tomate, alface e um pouco de iogurte com limão ou sal."],
+  abobrinha:["prot","Carne moída com abobrinha","Aproveite a carne já refogada e junte a abobrinha em cubos por 5 minutos."],
+  escondidinho:["carb","Escondidinho de carne com batata-doce","Amasse a batata-doce cozida e cubra a carne moída. 10 minutos no forno ou direto do micro-ondas."],
+  omelete:["carb","Omelete de 3 ovos com legumes","Bata os ovos, junte o que tiver de legume picado e faça em frigideira tampada."],
+  sobra:["extra","O que sobrou da semana","Monte o prato com o que já está pronto, sem desperdício."]
+};
+// domingo = 0
+const SEMANA = [["bife","sobra"],["grelhado","omelete"],["moida","desfiado"],["strogonoff","abobrinha"],["bife","salada"],["grelhado","escondidinho"],["assado","omelete"]];
+const DIAS = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
+const ABAS = [["hoje","Hoje"],["compras","Compras"],["despensa","Despensa"],["cardapio","Cardápio"],["progresso","Progresso"]];
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const iso = (d = new Date()) => new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+const br = s => s.split("-").reverse().join("/");
+const num = v => { const n = parseFloat(String(v).replace(",",".")); return Number.isFinite(n) && n >= 0 ? n : null; };
+const reais = v => v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+
+let dados = {}, pronto = false, aba = "hoje", periodo = "mes", gravar = null;
+const doc = id => dados[id] || {};
+
+function salvar(id, parcial){
+  if(!pronto) return;
+  dados[id] = {...doc(id), ...parcial};
+  gravar(id, dados[id]);
+  desenhar();
+}
+
+const h2 = (t, cor, extra="") => `<h2 style="--c:var(--${cor})">${t}${extra?`<small>${extra}</small>`:""}</h2>`;
+const check = (id, cor, marcado, html, qtd="", acao="") =>
+  `<label class="row" style="--c:var(--${cor})"><input type="checkbox" id="${esc(id)}" data-acao="${acao}" ${marcado?"checked":""} ${pronto?"":"disabled"}><span class="txt">${html}</span><span class="qty">${esc(qtd)}</span></label>`;
+const stat = (v, r) => `<div class="stat"><strong>${v}</strong><span>${r}</span></div>`;
+
+function diasSemFumar(){
+  const d = doc("perfil").parou;
+  return d ? Math.max(0, Math.round((new Date(iso()) - new Date(d)) / 864e5)) : null;
+}
+
+const telas = {
+  hoje(){
+    const agora = new Date(), dia = doc("dia-"+iso()), feitos = dia.feitos || {}, agua = dia.agua || 0;
+    const [almoco, jantar] = SEMANA[agora.getDay()];
+    const fumo = diasSemFumar();
+    return `<h1>${DIAS[agora.getDay()]}</h1><p class="sub">${agora.toLocaleDateString("pt-BR",{day:"numeric",month:"long"})}</p>
+    <div class="stats">${stat(fumo ?? "–", fumo === null ? "dias sem fumar: informe a data em Progresso" : "dias sem fumar")}${stat((agua/1000).toLocaleString("pt-BR")+" L","de 2,5 L de água")}</div>
+    <div class="seg"><button class="primary" data-acao="agua" data-v="500">+ 500 ml de água</button><button data-acao="agua" data-v="-500" style="flex:0 0 auto">Desfazer</button></div>
+    ${h2("Refeições","accent")}<div class="card">${[["Café","cafe"],["Almoço",almoco],["Lanche","lanche"],["Jantar",jantar]].map(([r,p],i)=>check("ref"+i, PRATOS[p][0], feitos[i], `<b>${r}</b>${PRATOS[p][1]}`, "", "refeicao")).join("")}</div>
+    ${h2("Movimento","extra")}<div class="card">${check("caminhada","extra",dia.caminhou,"Caminhada de 20 minutos","","caminhada")}</div>`;
+  },
+  compras(){
+    const marc = doc("compras-"+periodo).marcados || {}, meus = (doc("meus").itens || []).filter(i => i.periodo === periodo);
+    const itens = [...COMPRAS[periodo].map(([id,g,n,q]) => ({id,g,n,q})), ...meus.map(i => ({id:i.id,g:"extra",n:i.nome,q:"",meu:true}))];
+    const n = itens.filter(i => marc[i.id]).length;
+    return `<h1>Compras</h1><p class="sub">${n} de ${itens.length} no carrinho</p><div class="bar"><i style="width:${itens.length?n/itens.length*100:0}%"></i></div>
+    <div class="seg"><button data-acao="periodo" data-v="mes" aria-pressed="${periodo==="mes"}">Do mês</button><button data-acao="periodo" data-v="semana" aria-pressed="${periodo==="semana"}">Da semana</button></div>
+    ${Object.entries(GRUPOS).map(([g,nome]) => { const l = itens.filter(i => i.g === g); return l.length ? h2(nome,g)+`<div class="card">${l.map(i => check("c-"+i.id, g, marc[i.id], esc(i.n)+(i.meu?` <button class="link" data-acao="apagar-item" data-v="${esc(i.id)}">apagar</button>`:""), i.q, "compra")).join("")}</div>` : ""; }).join("")}
+    ${h2("Faltou alguma coisa?","accent")}<div class="card"><form class="form" data-form="item"><input type="text" id="novo-item" placeholder="Ex.: sabão em pó" aria-label="Novo item" maxlength="60" required><button class="primary">Adicionar</button></form></div>
+    <p style="margin-top:12px"><button data-acao="limpar">Desmarcar tudo desta lista</button></p>`;
+  },
+  despensa(){
+    const itens = doc("despensa").itens || [];
+    const grupo = (tipo,nome,cor) => { const l = itens.filter(i => i.tipo === tipo); return h2(nome,cor,l.length+(l.length===1?" item":" itens"))+`<div class="card">${l.length ? l.map(i => `<div class="row"><span class="txt">${esc(i.nome)}${i.qtd?`<br><span class="qty">${esc(i.qtd)}</span>`:""}</span><button data-acao="acabou" data-v="${esc(i.id)}">Acabou</button><button class="link" data-acao="apagar-despensa" data-v="${esc(i.id)}">apagar</button></div>`).join("") : `<div class="row"><span class="qty">Nada anotado ainda.</span></div>`}</div>`; };
+    return `<h1>Despensa</h1><p class="sub">O que tem em casa. Ao tocar em Acabou, o item vai pra lista da semana.</p>
+    ${h2("Anotar item","accent")}<div class="card"><form class="form" data-form="despensa"><input type="text" id="desp-nome" placeholder="Ex.: detergente" aria-label="Nome do item" maxlength="60" required><input type="text" id="desp-qtd" placeholder="Quantidade" aria-label="Quantidade" maxlength="30"><select id="desp-tipo" aria-label="Tipo"><option value="comida">Comida</option><option value="limpeza">Limpeza</option></select><button class="primary">Guardar</button></form></div>
+    ${grupo("comida","Comida","fib")}${grupo("limpeza","Limpeza","extra")}`;
+  },
+  cardapio(){
+    const hoje = new Date().getDay();
+    const prato = (r,p) => `<details style="--c:var(--${PRATOS[p][0]})" id="d-${r}-${p}"><summary><span>${r}</span>${PRATOS[p][1]}</summary><p>${PRATOS[p][2]}</p></details>`;
+    return `<h1>Cardápio</h1><p class="sub">Só frango, carne e ovo. Toque num prato pra ver como fazer.</p>
+    ${h2("Todo dia","fruta")}<div class="card">${prato("Café","cafe")}${prato("Lanche","lanche")}</div>
+    ${[1,2,3,4,5,6,0].map(d => h2(DIAS[d], d===hoje?"accent":"line", d===hoje?"hoje":"")+`<div class="card">${prato("Almoço",SEMANA[d][0])}${prato("Jantar",SEMANA[d][1])}</div>`).join("")}
+    <p class="note">Pra semana corrida: no domingo, cozinhe o feijão, desfie o frango e refogue a carne moída. Guarde em potes.</p>`;
+  },
+  progresso(){
+    const p = doc("perfil"), pesos = doc("peso").lista || [], gastos = doc("gastos").lista || [];
+    const mes = iso().slice(0,7), doMes = gastos.filter(g => g.data.startsWith(mes)), total = doMes.reduce((s,g) => s+g.valor, 0);
+    const dif = pesos.length > 1 ? pesos.at(-1).kg - pesos[0].kg : null;
+    const fumo = diasSemFumar(), poupado = fumo !== null && p.porDia ? fumo*p.porDia : null;
+    const campo = (id, rotulo, tipo, valor) => `<div class="field"><label for="${id}">${rotulo}</label><input type="${tipo==="date"?"date":"text"}" ${tipo==="number"?'inputmode="decimal"':""} id="${id}" data-perfil="${id}" value="${esc(valor ?? "")}" ${tipo==="date"?`max="${iso()}"`:""} ${pronto?"":"disabled"}></div>`;
+    return `<h1>Progresso</h1><p class="sub">Pese uma vez por semana, de manhã.</p>
+    <div class="stats">${stat(pesos.length ? pesos.at(-1).kg.toLocaleString("pt-BR")+" kg" : "–","peso atual")}${stat(dif === null ? "–" : (dif>0?"+":"")+dif.toLocaleString("pt-BR",{maximumFractionDigits:1})+" kg","desde o primeiro registro")}${stat(fumo ?? "–","dias sem fumar")}${stat(poupado === null ? "–" : reais(poupado),"que não virou cigarro")}</div>
+    ${h2("Peso","prot")}<div class="card"><form class="form" data-form="peso"><input type="text" inputmode="decimal" id="novo-peso" placeholder="Peso de hoje (kg)" aria-label="Peso de hoje em quilos" required><button class="primary">Anotar</button></form>${pesos.slice(-8).reverse().map(x => `<div class="row"><span class="txt">${br(x.data)}</span><span class="qty">${x.kg.toLocaleString("pt-BR")} kg</span><button class="link" data-acao="apagar-peso" data-v="${x.data}">apagar</button></div>`).join("")}</div>
+    ${h2("Dinheiro deste mês","carb", p.orcamento ? "sobram "+reais(p.orcamento-total) : "gasto "+reais(total))}<div class="card">${campo("orcamento","Quanto quer gastar no mês (R$)","number",p.orcamento)}<form class="form" data-form="gasto"><input type="text" inputmode="decimal" id="gasto-valor" placeholder="Valor (R$)" aria-label="Valor do gasto" required><input type="text" id="gasto-desc" placeholder="Com o quê?" aria-label="Descrição do gasto" maxlength="60"><button class="primary">Anotar gasto</button></form>${doMes.slice(-10).reverse().map(g => `<div class="row"><span class="txt">${esc(g.desc || "Gasto")}<br><span class="qty">${br(g.data)}</span></span><span class="qty">${reais(g.valor)}</span><button class="link" data-acao="apagar-gasto" data-v="${esc(g.id)}">apagar</button></div>`).join("")}</div>
+    ${h2("Sem cigarro","verde")}<div class="card">${campo("parou","Dia em que parou de fumar","date",p.parou)}${campo("porDia","Quanto gastava por dia (R$)","number",p.porDia)}</div>
+    <p class="note">Antes de treino pesado, faça um check-up de pressão, glicose e colesterol. O cardápio é um ponto de partida (cerca de 2.000 a 2.200 kcal) e não substitui nutricionista.</p>`;
+  }
+};
+
+function desenhar(){
+  const foco = document.activeElement?.id;
+  const digitado = [...$("#tela").querySelectorAll("form input, form select")].map(i => [i.id, i.value]);
+  const abertos = [...$("#tela").querySelectorAll("details[open]")].map(d => d.id);
+  $("#tela").innerHTML = telas[aba]();
+  digitado.forEach(([id,v]) => { const e = document.getElementById(id); if(e) e.value = v; });
+  abertos.forEach(id => { const e = document.getElementById(id); if(e) e.open = true; });
+  if(foco) document.getElementById(foco)?.focus({preventScroll:true});
+  $("#nav").innerHTML = ABAS.map(([id,n]) => `<button data-aba="${id}" id="aba-${id}" ${id===aba?'aria-current="page"':""}>${n}</button>`).join("");
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if(!b) return;
+  if(b.dataset.aba){ aba = b.dataset.aba; desenhar(); $("#main").scrollTop = 0; return; }
+  const {acao, v} = b.dataset; if(!acao) return;
+  e.preventDefault();
+  const dia = "dia-"+iso();
+  if(acao === "periodo"){ periodo = v; desenhar(); }
+  if(acao === "agua") salvar(dia, {agua: Math.max(0, (doc(dia).agua||0) + Number(v))});
+  if(acao === "limpar") salvar("compras-"+periodo, {marcados:{}});
+  if(acao === "apagar-item") salvar("meus", {itens: doc("meus").itens.filter(i => i.id !== v)});
+  if(acao === "apagar-despensa") salvar("despensa", {itens: doc("despensa").itens.filter(i => i.id !== v)});
+  if(acao === "acabou"){
+    const item = doc("despensa").itens.find(i => i.id === v); if(!item) return;
+    salvar("meus", {itens:[...(doc("meus").itens||[]), {id:"m"+Date.now(), nome:item.nome, periodo:"semana"}]});
+    salvar("despensa", {itens: doc("despensa").itens.filter(i => i.id !== v)});
+  }
+  if(acao === "apagar-peso") salvar("peso", {lista: doc("peso").lista.filter(i => i.data !== v)});
+  if(acao === "apagar-gasto") salvar("gastos", {lista: doc("gastos").lista.filter(i => i.id !== v)});
+});
+
+document.addEventListener("change", e => {
+  const el = e.target, {acao, perfil} = el.dataset, dia = "dia-"+iso();
+  if(perfil) salvar("perfil", {[perfil]: perfil === "parou" ? el.value : num(el.value)});
+  if(acao === "compra") salvar("compras-"+periodo, {marcados:{...doc("compras-"+periodo).marcados, [el.id.slice(2)]: el.checked}});
+  if(acao === "refeicao") salvar(dia, {feitos:{...doc(dia).feitos, [el.id.slice(3)]: el.checked}});
+  if(acao === "caminhada") salvar(dia, {caminhou: el.checked});
+});
+
+document.addEventListener("submit", e => {
+  e.preventDefault();
+  if(!pronto) return;
+  const f = e.target.dataset.form, val = id => document.getElementById(id).value.trim();
+  const limpar = (...ids) => ids.forEach(id => document.getElementById(id).value = "");
+  if(f === "item"){
+    const nome = val("novo-item"); if(!nome) return;
+    limpar("novo-item");
+    salvar("meus", {itens:[...(doc("meus").itens||[]), {id:"m"+Date.now(), nome, periodo}]});
+  }
+  if(f === "despensa"){
+    const nome = val("desp-nome"); if(!nome) return;
+    const qtd = val("desp-qtd"), tipo = val("desp-tipo");
+    limpar("desp-nome","desp-qtd");
+    salvar("despensa", {itens:[...(doc("despensa").itens||[]), {id:"d"+Date.now(), nome, qtd, tipo}]});
+  }
+  if(f === "peso"){
+    const kg = num(val("novo-peso")); if(!kg) return;
+    limpar("novo-peso");
+    salvar("peso", {lista:[...(doc("peso").lista||[]).filter(x => x.data !== iso()), {data:iso(), kg}]});
+  }
+  if(f === "gasto"){
+    const valor = num(val("gasto-valor")); if(!valor) return;
+    const desc = val("gasto-desc");
+    limpar("gasto-valor","gasto-desc");
+    salvar("gastos", {lista:[...(doc("gastos").lista||[]), {id:"g"+Date.now(), data:iso(), valor, desc}]});
+  }
+});
+
+function avisar(t){ const a = $("#aviso"); a.textContent = t; a.hidden = !t; }
+
+function usarAparelho(){
+  const CHAVE = "plano-alimentar";
+  try{ dados = JSON.parse(localStorage.getItem(CHAVE)) || {}; }catch{ dados = {}; }
+  gravar = () => { try{ localStorage.setItem(CHAVE, JSON.stringify(dados)); }catch{ avisar("Não consegui salvar neste aparelho."); } };
+  pronto = true; avisar("Seus dados ficam salvos só neste aparelho."); desenhar();
+}
+
+async function iniciar(){
+  desenhar();
+  if(!window.claude?.use) return usarAparelho();
+  const demora = setTimeout(() => avisar("Está demorando pra carregar. Confira a internet e abra de novo."), 10000);
+  const falhou = () => { clearTimeout(demora); pronto = false; avisar("Não consegui carregar seus dados. Confira a internet e abra de novo."); desenhar(); };
+  try{
+    const db = await claude.use("db");
+    if(!db){ clearTimeout(demora); return usarAparelho(); }
+    const col = db.collection("casa");
+    const fila = {}, gravando = {};
+    async function escoar(id){
+      if(gravando[id]) return;
+      gravando[id] = true;
+      while(fila[id]){
+        const v = fila[id];
+        try{ await col.doc(id).set(v); if(fila[id] === v) delete fila[id]; avisar(""); }
+        catch{ avisar("Não consegui salvar. Confira a internet e marque de novo."); break; }
+      }
+      gravando[id] = false;
+    }
+    gravar = (id, v) => { fila[id] = v; escoar(id); };
+    col.onSnapshot(snap => {
+      const lido = {};
+      snap.docs.forEach(d => lido[d.id] = d.data());
+      // cache vazio não prova que não há nada salvo
+      if(snap.metadata?.fromCache && !snap.docs.length) return;
+      dados = {...lido, ...fila};
+      clearTimeout(demora);
+      if(!pronto){ pronto = true; avisar(""); }
+      desenhar();
+    }, falhou);
+  }catch{ falhou(); }
+}
+
+// atualiza o dia se o app ficou aberto
+document.addEventListener("visibilitychange", () => { if(!document.hidden) desenhar(); });
+iniciar();
+</script>
+</body>
+</html>
