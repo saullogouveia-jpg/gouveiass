@@ -284,7 +284,7 @@ const formSono = () => `<form data-form="sono"><div class="field"><label for="so
 function contador(c){
   const fumo = c === "fumei", datas = datasDe(c), ultima = datas.at(-1), n = fumo ? diasSemFumar() : diasDesde(ultima);
   if(!ultima) return `<div class="card">${campo(INICIO[c], fumo ? "Dia em que você parou de fumar" : "Última vez que você bebeu", "date", "")}</div>`;
-  const nome = fumo ? esc(doc("perfil").marca || "fumar") : "beber", poupado = fumo ? economia() : null;
+  const nome = fumo ? "fumar" : "beber", poupado = fumo ? economia() : null;
   const dias = n => n+(n === 1 ? " dia" : " dias");
   // dias limpos entre duas vezes (não conta o dia em que fumou/bebeu)
   const sem = (de, ate) => Math.max(0, Math.round((new Date(ate) - new Date(de)) / 864e5) - 1);
