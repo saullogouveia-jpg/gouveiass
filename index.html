@@ -89,7 +89,7 @@ nav button[aria-current=page]{color:var(--accent);border-top-color:var(--accent)
 const GRUPOS = {prot:"Proteínas",carb:"Carboidratos",verde:"Legumes e frutas",merc:"Mercearia e bebidas",hig:"Higiene",limp:"Limpeza da casa",extra:"Outros"};
 const grupoDe = g => ({prot:"prot",carb:"carb",fib:"carb",fruta:"verde",verde:"verde",merc:"merc",hig:"hig",limp:"limp"})[g] || "extra";
 const LISTA_INICIAL = [
-  ["frango","prot","Frango (peito e sobrecoxa)","6 kg"],["moida","prot","Carne moída (patinho)","3 kg"],["bife","prot","Carne em bife","2 kg"],["ovos","prot","Ovos","3 cartelas de 30"],["iogurte","prot","Iogurte natural","8 potes (1 semana)"],
+  ["frango","prot","Frango (peito e sobrecoxa)","6 kg"],["moida","prot","Carne moída (patinho)","3 kg"],["bife","prot","Carne em bife","2 kg"],["ovos","prot","Ovos","3 cartelas de 30"],["iogurte","prot","Iogurte natural","8 potes (1 semana)"],["presunto","prot","Presunto","200 g (1 semana)"],["queijo","prot","Queijo","200 g (1 semana)"],
   ["arroz","carb","Arroz","2 kg"],["pao","carb","Pão integral (congele)","3 pacotes"],["raiz","carb","Batata-doce e mandioca","1,5 kg (1 semana)"],
   ["feijao","fib","Feijão","2 kg"],["aveia","fib","Aveia","1 kg"],
   ["banana","fruta","Banana","14"],["maca","fruta","Maçã","6"],["mamao","fruta","Mamão","1"],
@@ -124,28 +124,26 @@ function acabou(id){
   salvar("despensa", {itens: emCasa().filter(i => i.id !== id)});
 }
 function tirar(id, fora){ salvar("lista", {itens: listaCompras().map(i => i.id === id ? {...i, fora} : i)}); }
-const PRATOS = {
-  cafe:["carb","Ovos, pão integral e fruta","2 ovos mexidos ou cozidos, 2 fatias de pão, 1 fruta e café sem açúcar. No fim de semana dá pra trocar por panqueca: 2 ovos, 1 banana amassada e 2 colheres de aveia."],
-  manha:["fruta","Uma fruta","Banana, maçã ou uma fatia de mamão."],
-  lanche:["fruta","Iogurte, aveia e fruta","1 pote de iogurte natural, 2 colheres de aveia e 1 fruta picada."],
-  grelhado:["prot","Frango grelhado, arroz, feijão e salada","150 g de frango temperado com alho e sal, 4 colheres de arroz, 1 concha de feijão e salada à vontade."],
-  moida:["prot","Carne moída, arroz, feijão e cenoura","Refogue cebola e alho, doure a carne e junte a cenoura ralada no final."],
-  bife:["prot","Bife acebolado, arroz, feijão e couve","Sele o bife em frigideira bem quente, tire, doure a cebola. Refogue a couve em tiras por 2 minutos."],
-  strogonoff:["prot","Strogonoff leve de frango com arroz","Doure o frango em cubos, junte molho de tomate e desligue o fogo antes de misturar o iogurte natural (use 1 pote extra)."],
-  assado:["prot","Sobrecoxa assada com cenoura e mandioca","Sem pele, numa assadeira só: tempere tudo e asse por uns 50 minutos. Cozinhe a mandioca antes."],
-  desfiado:["prot","Frango desfiado com batata-doce","Cozinhe bastante frango na pressão no domingo. Na hora, é só refogar com tomate."],
-  salada:["verde","Salada de frango desfiado","Frango desfiado, cenoura ralada, tomate, alface e um pouco de iogurte com limão ou sal."],
-  abobrinha:["prot","Carne moída com abobrinha","Aproveite a carne já refogada e junte a abobrinha em cubos por 5 minutos."],
-  escondidinho:["carb","Escondidinho de carne com batata-doce","Amasse a batata-doce cozida e cubra a carne moída. 10 minutos no forno ou direto do micro-ondas."],
-  omelete:["carb","Omelete de 3 ovos com legumes","Bata os ovos, junte o que tiver de legume picado e faça em frigideira tampada."],
-  sobra:["extra","O que sobrou da semana","Monte o prato com o que já está pronto, sem desperdício."]
+// cerca de 2.000 kcal por dia; pesos da comida já pronta
+// proteína do almoço e do jantar em cada dia (domingo = 0)
+const SEMANA = [["carne em bife","o que sobrou"],["frango grelhado","omelete de 3 ovos"],["carne moída","frango desfiado"],["frango ensopado","carne moída"],
+  ["carne em bife","frango desfiado"],["frango grelhado","carne moída"],["frango assado","omelete de 3 ovos"]];
+const maiuscula = t => t.charAt(0).toUpperCase()+t.slice(1);
+const porcao = p => p.startsWith("omelete") || p.startsWith("o que") ? maiuscula(p) : "150 g de "+p;
+const REFEICOES = {
+  cafe:{g:"carb", resumo:() => "Café, pão com presunto e queijo (ou 3 pães de queijo)",
+    itens:[["Café, com ou sem açúcar","1 xícara"],["Pão","1 (50 g)"],["Presunto","2 fatias (30 g)"],["Queijo","2 fatias (30 g)"],["Ou, no lugar disso: pão de queijo","3 pequenos (80 g)"]]},
+  almoco:{g:"prot", resumo:d => "150 g de arroz, 100 g de feijão, "+porcao(SEMANA[d][0]).toLowerCase()+" e salada",
+    itens:[["Arroz","150 g"],["Feijão (pode ser o pronto)","100 g"],["Carne ou frango","150 g"],["Salada","à vontade"],["Azeite","1 colher de sopa"]]},
+  lanche:{g:"verde", resumo:() => "1 banana com 30 g de aveia e 1 maçã",
+    itens:[["Banana","1"],["Aveia","30 g"],["Maçã","1"],["Ou, no lugar da aveia: iogurte natural","1 pote"]]},
+  jantar:{g:"prot", resumo:d => porcao(SEMANA[d][1])+", 100 g de arroz e salada",
+    itens:[["Arroz ou batata-doce","100 g"],["Carne, frango ou 3 ovos","150 g"],["Salada ou legumes","à vontade"],["Azeite","1 colher de sobremesa"]]}
 };
-// domingo = 0
-const SEMANA = [["bife","sobra"],["grelhado","omelete"],["moida","desfiado"],["strogonoff","abobrinha"],["bife","salada"],["grelhado","escondidinho"],["assado","omelete"]];
 const DIAS = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
 const ABAS = [["hoje","Hoje"],["compras","Compras"],["despensa","Em casa"],["cardapio","Cardápio"],["contas","Contas"],["progresso","Progresso"]];
 
-const HORARIOS = [["cafe","08:45","Café"],["manha","10:45","Lanche da manhã"],["almoco","12:45","Almoço"],["lanche","15:45","Lanche"],["jantar","18:30","Jantar"]];
+const HORARIOS = [["cafe","08:45","Café da manhã"],["almoco","12:45","Almoço"],["lanche","16:00","Lanche"],["jantar","18:00","Jantar"]];
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -233,7 +231,6 @@ const campo = (id, rotulo, tipo, valor) => `<div class="field"><label for="${id}
 const telas = {
   hoje(){
     const agora = new Date(), dia = doc("dia-"+iso()), feitos = dia.feitos || {}, agua = dia.agua || 0;
-    const [almoco, jantar] = SEMANA[agora.getDay()], pratos = {cafe:"cafe", manha:"manha", almoco, lanche:"lanche", jantar};
     const fumo = diasSemFumar(), m = agora.getHours()*60 + agora.getMinutes();
     const prox = HORARIOS.find(([id,h]) => !feitos[id] && min(h) >= m - 45);
     const devia = Math.min(metaAgua(), horasAgua().filter(h => min(h) <= m).length*500);
@@ -242,7 +239,7 @@ const telas = {
     <div class="stats">${stat(litros(agua), "de "+litros(metaAgua())+" de água")}${stat(noite ? horas(noite.h) : "–", "de sono (estimado)")}${stat(prox ? prox[1] : "–", prox ? "próxima: "+prox[2].toLowerCase() : "refeições de hoje encerradas")}${stat(fumo ?? "–", "dias sem fumar")}</div>
     <div class="seg"><button class="primary" data-acao="agua" data-v="500">+ 500 ml de água</button><button data-acao="agua" data-v="-500" style="flex:0 0 auto">Desfazer</button></div>
     ${agua < devia ? `<p class="note">A esta hora o ideal era ter bebido ${litros(devia)}.</p>` : ""}
-    ${h2("Refeições","accent","das 8h45 às 19h")}<div class="card">${HORARIOS.map(([id,h,n]) => check("ref"+id, PRATOS[pratos[id]][0], feitos[id], `<b>${h} · ${n}</b>${PRATOS[pratos[id]][1]}`, "", "refeicao")).join("")}</div>
+    ${h2("Refeições","accent","das 8h45 às 18h")}<div class="card">${HORARIOS.map(([id,h,n]) => check("ref"+id, REFEICOES[id].g, feitos[id], `<b>${h} · ${n}</b>${REFEICOES[id].resumo(agora.getDay())}`, "", "refeicao")).join("")}</div>
     ${h2("Movimento","extra")}<div class="card">${check("caminhada","extra",dia.caminhou,"Caminhada de 20 minutos","","caminhada")}</div>
     ${h2("Sono","fruta", noite ? noite.de+" às "+noite.ate : "")}<div class="card">${sugestao ? `<div class="field">Você ficou fora do app das ${sugestao.de} às ${sugestao.ate}. Se foi seu sono, confira e salve.</div>` : ""}
     <form data-form="sono"><div class="field"><label for="sono-de">Larguei o celular às</label><input type="time" id="sono-de" value="${sugestao?.de || ""}" required></div><div class="field"><label for="sono-ate">Voltei a usar às</label><input type="time" id="sono-ate" value="${sugestao?.ate || ""}" required></div><div class="form"><button class="primary">Salvar sono</button></div></form></div>
@@ -270,11 +267,9 @@ const telas = {
   },
   cardapio(){
     const hoje = new Date().getDay();
-    const prato = (r,p) => `<details style="--c:var(--${PRATOS[p][0]})" id="d-${r}-${p}"><summary><span>${r}</span>${PRATOS[p][1]}</summary><p>${PRATOS[p][2]}</p></details>`;
-    return `<h1>Cardápio</h1><p class="sub">Só frango, carne e ovo. Toque num prato pra ver como fazer.</p>
-    ${h2("Todo dia","fruta")}<div class="card">${prato("Café","cafe")}${prato("Lanche da manhã","manha")}${prato("Lanche","lanche")}</div>
-    ${[1,2,3,4,5,6,0].map(d => h2(DIAS[d], d===hoje?"accent":"line", d===hoje?"hoje":"")+`<div class="card">${prato("Almoço",SEMANA[d][0])}${prato("Jantar",SEMANA[d][1])}</div>`).join("")}
-    <p class="note">Pra semana corrida: no domingo, cozinhe o feijão, desfie o frango e refogue a carne moída. Guarde em potes.</p>`;
+    return `<h1>Cardápio</h1><p class="sub">Cerca de 2.000 calorias por dia. Os pesos são da comida já pronta.</p>
+    ${HORARIOS.map(([id,h,n]) => h2(n, REFEICOES[id].g, h.replace(":","h"))+`<div class="card">${REFEICOES[id].itens.map(([item,qtd]) => `<div class="row"><span class="txt">${item}</span><span class="qty">${qtd}</span></div>`).join("")}</div>`).join("")}
+    ${h2("Carne ou frango do dia","accent")}<div class="card">${[1,2,3,4,5,6,0].map(d => `<div class="row"><span class="txt"><b>${DIAS[d]}${d===hoje?" (hoje)":""}</b>Almoço: ${SEMANA[d][0]}<br>Jantar: ${SEMANA[d][1]}</span></div>`).join("")}</div>`;
   },
   contas(){
     const mes = mesDe(mesContas), pagos = doc("pagos-"+mes).ids || {}, l = contas();
@@ -301,7 +296,7 @@ const telas = {
     <div class="stats">${stat(pesoAtual() ? pesoAtual().toLocaleString("pt-BR")+" kg" : "–", pesos.length ? "peso atual" : "peso estimado, anote o real")}${stat(dif === null ? "–" : (dif>0?"+":"")+dif.toLocaleString("pt-BR",{maximumFractionDigits:1})+" kg","desde o primeiro registro")}</div>
     ${h2("Peso","prot")}<div class="card"><form class="form" data-form="peso"><input type="text" inputmode="decimal" id="novo-peso" placeholder="Peso de hoje (kg)" aria-label="Peso de hoje em quilos" required><button class="primary">Anotar</button></form>${pesos.slice(-8).reverse().map(x => `<div class="row"><span class="txt">${br(x.data)}</span><span class="qty">${x.kg.toLocaleString("pt-BR")} kg</span><button class="link" data-acao="apagar-peso" data-v="${x.data}">apagar</button></div>`).join("")}</div>
     ${(() => { const l = (doc("sono").lista || []).slice(-7); return h2("Sono","fruta", l.length ? "média "+horas(l.reduce((t,x) => t+x.h,0)/l.length) : "")+`<div class="card">${l.length ? [...l].reverse().map(x => `<div class="row"><span class="txt">${br(x.data)}<br><span class="qty">${x.de} às ${x.ate}</span></span><span class="qty">${horas(x.h)}</span></div>`).join("") : `<div class="row"><span class="qty">Anote o sono na aba Hoje.</span></div>`}</div>`; })()}
-    <p class="note">Antes de treino pesado, faça um check-up de pressão, glicose e colesterol. O cardápio é um ponto de partida (cerca de 2.000 a 2.200 kcal) e não substitui nutricionista.</p>`;
+    <p class="note">Antes de treino pesado, faça um check-up de pressão, glicose e colesterol. O cardápio é um ponto de partida (cerca de 2.000 kcal) e não substitui nutricionista.</p>`;
   }
 };
 
