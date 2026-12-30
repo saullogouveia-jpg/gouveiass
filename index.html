@@ -89,12 +89,12 @@ nav button[aria-current=page]{color:var(--accent);border-top-color:var(--accent)
 const GRUPOS = {prot:"Proteínas",carb:"Carboidratos",verde:"Legumes e frutas",extra:"Outros"};
 const grupoDe = g => ({prot:"prot",carb:"carb",fib:"carb",fruta:"verde",verde:"verde"})[g] || "extra";
 const LISTA_INICIAL = [
-  ["frango","prot","Frango (peito e sobrecoxa)","6 kg"],["moida","prot","Carne moída (patinho)","3 kg"],["bife","prot","Carne em bife","2 kg"],["ovos","prot","Ovos","3 cartelas de 30"],["iogurte","prot","Iogurte natural","8 potes"],
-  ["arroz","carb","Arroz","2 kg"],["pao","carb","Pão integral (congele)","3 pacotes"],["raiz","carb","Batata-doce e mandioca","1,5 kg"],
+  ["frango","prot","Frango (peito e sobrecoxa)","6 kg"],["moida","prot","Carne moída (patinho)","3 kg"],["bife","prot","Carne em bife","2 kg"],["ovos","prot","Ovos","3 cartelas de 30"],["iogurte","prot","Iogurte natural","8 potes (1 semana)"],
+  ["arroz","carb","Arroz","2 kg"],["pao","carb","Pão integral (congele)","3 pacotes"],["raiz","carb","Batata-doce e mandioca","1,5 kg (1 semana)"],
   ["feijao","fib","Feijão","2 kg"],["aveia","fib","Aveia","1 kg"],
   ["banana","fruta","Banana","14"],["maca","fruta","Maçã","6"],["mamao","fruta","Mamão","1"],
   ["alface","verde","Alface","1 pé"],["couve","verde","Couve","1 maço"],["tomate","verde","Tomate","1 kg"],["cenoura","verde","Cenoura","1 kg"],["abobrinha","verde","Abobrinha","3"],["brocolis","verde","Brócolis","1"],
-  ["agua","extra","Água mineral","6 galões de 20 L"],["azeite","extra","Azeite","500 ml"],["cafe","extra","Café",""],["temperos","extra","Alho, cebola e temperos",""]
+  ["agua","extra","Água mineral","6 galões de 20 L"],["azeite","extra","Azeite","500 ml"],["cafe","extra","Café",""],["temperos","verde","Cebola",""]
 ].map(([id,g,nome,qtd]) => ({id,g,nome,qtd}));
 const listaCompras = () => doc("lista").itens || LISTA_INICIAL;
 const emCasa = () => doc("despensa").itens || [];
@@ -254,7 +254,7 @@ const telas = {
     const botao = (acao, id, texto, classe="") => `<button class="${classe}" data-acao="${acao}" data-v="${esc(id)}">${texto}</button>`;
     return `<h1>Compras</h1><p class="sub">Comprou? Marque a caixinha e vai pra <b>Em casa</b>. Não vai comprar? Toque em <b>Tirar</b>.</p>
     ${ultimo ? `<div class="card" style="margin-top:14px"><div class="row"><span class="txt">Comprado: ${esc(ultimo.nome)}</span>${botao("desfazer","","Desfazer")}</div></div>` : ""}
-    ${Object.entries(GRUPOS).map(([g,nome]) => { const l = itens.filter(i => grupoDe(i.g) === g); return l.length ? h2(nome,g)+`<div class="card">${l.map(i => check("c-"+i.id, g, false, esc(i.nome)+(i.qtd?`<br><span class="qty">${esc(i.qtd)}</span>`:""), "", "compra").replace('<span class="qty"></span></label>', botao("tirar",i.id,"Tirar","link")+'</label>')).join("")}</div>` : ""; }).join("")}
+    ${Object.entries(GRUPOS).map(([g,nome]) => { const l = itens.filter(i => grupoDe(i.g) === g); return l.length ? h2(nome,g,g==="verde"?"pra 1 semana":"")+`<div class="card">${l.map(i => check("c-"+i.id, g, false, esc(i.nome)+(i.qtd?`<br><span class="qty">${esc(i.qtd)}</span>`:""), "", "compra").replace('<span class="qty"></span></label>', botao("tirar",i.id,"Tirar","link")+'</label>')).join("")}</div>` : ""; }).join("")}
     ${h2("Adicionar","accent")}<div class="card"><form class="form" data-form="item"><input type="text" id="novo-item" placeholder="Nome do item" aria-label="Nome do item" maxlength="60" required><select id="novo-grupo" aria-label="Grupo">${Object.entries(GRUPOS).map(([g,n]) => `<option value="${g}" ${g==="extra"?"selected":""}>${n}</option>`).join("")}</select><button class="primary">Adicionar</button></form></div>
     ${fora.length ? h2("Não vou comprar","line")+`<div class="card">${fora.map(i => `<div class="row"><span class="txt">${esc(i.nome)}</span>${botao("voltar",i.id,"Voltar")}${botao("apagar-item",i.id,"apagar","link")}</div>`).join("")}</div>` : ""}`;
   },
