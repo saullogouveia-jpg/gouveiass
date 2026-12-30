@@ -94,7 +94,7 @@ const LISTA_INICIAL = [
   ["feijao","fib","Feijão","2 kg"],["aveia","fib","Aveia","1 kg"],
   ["banana","fruta","Banana","14"],["maca","fruta","Maçã","6"],["mamao","fruta","Mamão","1"],
   ["alface","verde","Alface","1 pé"],["couve","verde","Couve","1 maço"],["tomate","verde","Tomate","1 kg"],["cenoura","verde","Cenoura","1 kg"],["abobrinha","verde","Abobrinha","3"],["brocolis","verde","Brócolis","1"],
-  ["agua","merc","Água mineral","6 galões de 20 L"],["azeite","merc","Azeite","500 ml"],["cafe","merc","Café",""],["temperos","verde","Cebola",""]
+  ["agua","merc","Água mineral","6 galões de 20 L"],["azeite","merc","Azeite","500 ml"],["cafe","merc","Café",""],["temperos","verde","Cebola","4 unidades"]
 ].map(([id,g,nome,qtd]) => ({id,g,nome,qtd}));
 const listaCompras = () => doc("lista").itens || LISTA_INICIAL;
 const emCasa = () => doc("despensa").itens || [];
@@ -258,7 +258,7 @@ const telas = {
     return `<h1>Compras</h1><p class="sub">Comprou? Marque a caixinha e vai pra <b>Em casa</b>. Não vai comprar? Toque em <b>Tirar</b>.</p>
     ${ultimo ? `<div class="card" style="margin-top:14px"><div class="row"><span class="txt">Comprado: ${esc(ultimo.nome)}</span>${botao("desfazer","","Desfazer")}</div></div>` : ""}
     ${Object.entries(GRUPOS).map(([g,nome]) => { const l = itens.filter(i => grupoDe(i.g) === g); return l.length ? h2(nome,g,g==="verde"?"pra 1 semana":"")+`<div class="card">${l.map(i => check("c-"+i.id, g, false, esc(i.nome)+(i.qtd?`<br><span class="qty">${esc(i.qtd)}</span>`:""), "", "compra").replace('<span class="qty"></span></label>', botao("tirar",i.id,"Tirar","link")+'</label>')).join("")}</div>` : ""; }).join("")}
-    ${h2("Adicionar","accent")}<div class="card"><form class="form" data-form="item"><input type="text" id="novo-item" placeholder="Nome do item" aria-label="Nome do item" maxlength="60" required><select id="novo-grupo" aria-label="Grupo">${Object.entries(GRUPOS).map(([g,n]) => `<option value="${g}" ${g==="extra"?"selected":""}>${n}</option>`).join("")}</select><button class="primary">Adicionar</button></form></div>
+    ${h2("Adicionar","accent")}<div class="card"><form class="form" data-form="item"><input type="text" id="novo-item" placeholder="Nome do item" aria-label="Nome do item" maxlength="60" required><input type="text" id="novo-qtd" placeholder="Quantidade" aria-label="Quantidade" maxlength="30"><select id="novo-grupo" aria-label="Grupo">${Object.entries(GRUPOS).map(([g,n]) => `<option value="${g}" ${g==="extra"?"selected":""}>${n}</option>`).join("")}</select><button class="primary">Adicionar</button></form></div>
     ${fora.length ? h2("Não vou comprar","line")+`<div class="card">${fora.map(i => `<div class="row"><span class="txt">${esc(i.nome)}</span>${botao("voltar",i.id,"Voltar")}${botao("apagar-item",i.id,"apagar","link")}</div>`).join("")}</div>` : ""}`;
   },
   despensa(){
@@ -361,9 +361,9 @@ document.addEventListener("submit", e => {
   const limpar = (...ids) => ids.forEach(id => document.getElementById(id).value = "");
   if(f === "item"){
     const nome = val("novo-item"); if(!nome) return;
-    const g = val("novo-grupo");
-    limpar("novo-item");
-    salvar("lista", {itens:[...listaCompras(), {id:"m"+Date.now(), nome, qtd:"", g}]});
+    const g = val("novo-grupo"), qtd = val("novo-qtd");
+    limpar("novo-item","novo-qtd");
+    salvar("lista", {itens:[...listaCompras(), {id:"m"+Date.now(), nome, qtd, g}]});
   }
   if(f === "despensa"){
     const nome = val("desp-nome"); if(!nome) return;
