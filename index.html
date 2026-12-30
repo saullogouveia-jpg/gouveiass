@@ -303,7 +303,7 @@ const telas = {
     return `<h1>Progresso</h1><p class="sub">Sua saúde e o que você está cortando.</p>
     <div class="stats">${stat(pesoAtual() ? kg(pesoAtual())+" kg" : "–", pesos.length ? "peso"+(dif === null ? " atual" : ", "+sinal(dif)) : "peso estimado")}${stat(andou+" / 3", "caminhadas: feitas / meta")}${stat(fumo ?? "–", "dias sem fumar")}${stat(seco ?? "–", "dias sem beber")}</div>
 
-    ${h2("Saúde: peso","prot","1 vez por semana")}<div class="card"><form class="form" data-form="peso"><input type="text" inputmode="decimal" id="novo-peso" placeholder="Peso de hoje (kg)" aria-label="Peso de hoje em quilos" required><button class="primary">Anotar</button></form>${pesos.slice(-8).map((x,i,l) => ({...x, muda: i ? x.kg-l[i-1].kg : null})).reverse().map(x => `<div class="row"><span class="txt">${br(x.data)}${x.muda === null ? "" : `<br><span class="qty">${sinal(x.muda)}</span>`}</span><span class="qty">${kg(x.kg)} kg</span><button class="link" data-acao="apagar-peso" data-v="${x.data}">apagar</button></div>`).join("")}</div>
+    ${h2("Saúde: peso","prot","histórico")}<div class="card"><form class="form" data-form="peso"><input type="text" inputmode="decimal" id="novo-peso" placeholder="Peso (kg)" aria-label="Peso em quilos" required><input type="date" id="peso-data" value="${iso()}" max="${iso()}" aria-label="Dia da pesagem"><button class="primary">Anotar</button></form>${pesos.map((x,i,l) => ({...x, muda: i ? x.kg-l[i-1].kg : null})).reverse().map(x => `<div class="row"><span class="txt">${br(x.data)}${x.muda === null ? "" : `<br><span class="qty">${sinal(x.muda)}</span>`}</span><span class="qty">${kg(x.kg)} kg</span><button class="link" data-acao="apagar-peso" data-v="${x.data}">apagar</button></div>`).join("")}</div>
     ${h2("Saúde: caminhada","extra","semana de segunda a domingo")}<div class="stats">${stat(3, "meta por semana")}${stat(andou, "executadas")}</div><div class="card"><div class="row"><span class="txt"><b style="--c:var(--extra)">${andou < 3 ? (3-andou === 1 ? "Falta 1 para a meta" : "Faltam "+(3-andou)+" para a meta") : andou === 3 ? "Meta batida" : "Meta batida, "+(andou-3)+" além da meta"}</b><span class="bar" style="display:block;margin-top:8px" role="img" aria-label="${andou} de 3 caminhadas"><i style="width:${Math.min(100,andou/3*100)}%;background:var(--extra)"></i></span></span></div><div class="semana">${semana.map(d => `<button data-acao="andar" data-v="${d.data}" aria-pressed="${d.feito}" ${pronto ? "" : "disabled"}>${d.nome}<span>${d.feito ? "✓" : "·"}</span></button>`).join("")}</div>${vazio("Toque no dia em que caminhou 20 minutos.")}</div>
     ${h2("Saúde: sono","fruta", sonos.length ? "média "+horas(sonos.reduce((t,x) => t+x.h,0)/sonos.length) : "")}<div class="card">${sonos.length ? [...sonos].reverse().map(x => `<div class="row"><span class="txt">${br(x.data)}<br><span class="qty">${x.de} às ${x.ate}</span></span><span class="qty">${horas(x.h)}</span></div>`).join("") : vazio("Anote o sono na aba Hoje.")}</div>
 
@@ -316,7 +316,7 @@ const telas = {
 
 function desenhar(){
   const foco = document.activeElement?.id;
-  const digitado = [...$("#tela").querySelectorAll("form input, form select")].map(i => [i.id, i.value]);
+  const digitado = [...$("#tela").querySelectorAll("form input, form select")].filter(i => i.value !== i.defaultValue).map(i => [i.id, i.value]);
   const abertos = [...$("#tela").querySelectorAll("details[open]")].map(d => d.id);
   $("#tela").innerHTML = telas[aba]();
   digitado.forEach(([id,v]) => { const e = document.getElementById(id); if(e && v && !e.dataset.conta) e.value = v; });
@@ -396,8 +396,9 @@ document.addEventListener("submit", e => {
   }
   if(f === "peso"){
     const kg = num(val("novo-peso")); if(!kg) return;
-    limpar("novo-peso");
-    salvar("peso", {lista:[...(doc("peso").lista||[]).filter(x => x.data !== iso()), {data:iso(), kg}]});
+    const data = val("peso-data") || iso();
+    limpar("novo-peso","peso-data");
+    salvar("peso", {lista:[...(doc("peso").lista||[]).filter(x => x.data !== data), {data, kg}].sort((a,b) => a.data.localeCompare(b.data))});
   }
   if(f === "gasto"){
     const valor = num(val("gasto-valor")); if(!valor) return;
