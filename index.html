@@ -11,7 +11,7 @@
 :root{
   color-scheme:light;
   --bg:#f2f4f1; --surface:#fff; --ink:#18221d; --muted:#5b6a61; --line:#dfe5df; --accent:#1d6b4a; --on-accent:#fff;
-  --prot:#c2412d; --carb:#a86b00; --fib:#7a5a3a; --fruta:#b02a6b; --verde:#2f7d32; --extra:#3f6394; --casa:#0f766e;
+  --prot:#c2412d; --carb:#a86b00; --fib:#7a5a3a; --fruta:#b02a6b; --verde:#2f7d32; --extra:#3f6394; --casa:#0f766e; --merc:var(--fib); --hig:var(--casa); --limp:var(--fruta);
   --f-title:"Bricolage Grotesque",system-ui,sans-serif; --f-body:"Figtree",system-ui,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
@@ -86,22 +86,22 @@ nav button[aria-current=page]{color:var(--accent);border-top-color:var(--accent)
 <nav id="nav"></nav>
 <script>
 "use strict";
-const GRUPOS = {prot:"Proteínas",carb:"Carboidratos",verde:"Legumes e frutas",extra:"Mercearia e bebidas",casa:"Produtos de casa"};
-const grupoDe = g => ({prot:"prot",carb:"carb",fib:"carb",fruta:"verde",verde:"verde",casa:"casa",limpeza:"casa"})[g] || "extra";
+const GRUPOS = {prot:"Proteínas",carb:"Carboidratos",verde:"Legumes e frutas",merc:"Mercearia e bebidas",hig:"Higiene",limp:"Limpeza da casa",extra:"Outros"};
+const grupoDe = g => ({prot:"prot",carb:"carb",fib:"carb",fruta:"verde",verde:"verde",merc:"merc",hig:"hig",limp:"limp"})[g] || "extra";
 const LISTA_INICIAL = [
   ["frango","prot","Frango (peito e sobrecoxa)","6 kg"],["moida","prot","Carne moída (patinho)","3 kg"],["bife","prot","Carne em bife","2 kg"],["ovos","prot","Ovos","3 cartelas de 30"],["iogurte","prot","Iogurte natural","8 potes (1 semana)"],
   ["arroz","carb","Arroz","2 kg"],["pao","carb","Pão integral (congele)","3 pacotes"],["raiz","carb","Batata-doce e mandioca","1,5 kg (1 semana)"],
   ["feijao","fib","Feijão","2 kg"],["aveia","fib","Aveia","1 kg"],
   ["banana","fruta","Banana","14"],["maca","fruta","Maçã","6"],["mamao","fruta","Mamão","1"],
   ["alface","verde","Alface","1 pé"],["couve","verde","Couve","1 maço"],["tomate","verde","Tomate","1 kg"],["cenoura","verde","Cenoura","1 kg"],["abobrinha","verde","Abobrinha","3"],["brocolis","verde","Brócolis","1"],
-  ["agua","extra","Água mineral","6 galões de 20 L"],["azeite","extra","Azeite","500 ml"],["cafe","extra","Café",""],["temperos","verde","Cebola",""]
+  ["agua","merc","Água mineral","6 galões de 20 L"],["azeite","merc","Azeite","500 ml"],["cafe","merc","Café",""],["temperos","verde","Cebola",""]
 ].map(([id,g,nome,qtd]) => ({id,g,nome,qtd}));
 const listaCompras = () => doc("lista").itens || LISTA_INICIAL;
 const emCasa = () => doc("despensa").itens || [];
 let ultimo = null;   // última compra marcada, pra poder desfazer
 function comprar(id){
   const item = listaCompras().find(i => i.id === id); if(!item) return;
-  const tipo = item.g === "casa" || item.g === "limpeza" ? "limpeza" : "comida";
+  const tipo = ["hig","limp","extra"].includes(item.g) ? "limpeza" : "comida";
   ultimo = item;
   salvar("despensa", {itens:[...emCasa().filter(i => i.id !== item.id), {...item, tipo}]});
   salvar("lista", {itens: listaCompras().filter(i => i.id !== id)});
@@ -112,12 +112,15 @@ function desfazer(){
   salvar("despensa", {itens: emCasa().filter(i => i.id !== item.id)});
   salvar("lista", {itens:[...listaCompras(), item]});
 }
-const adivinhar = n => /frango|carne|bife|hamb|ovo|iogurte|sardinha|atum/i.test(n) ? "prot" : /arroz|macarr|p[aã]o|feij|aveia|batata|mandioca/i.test(n) ? "carb" : /banana|ma[cç][aã]|mam[aã]o|alface|couve|tomate|cenoura|abobrinha|br[oó]colis|cebola/i.test(n) ? "verde" : "extra";
+// a ordem importa: "água sanitária" é limpeza e "molho de tomate" é mercearia
+const PISTAS = [["limp",/detergente|desinfetante|sanit|[aá]lcool|sab[aã]o|limp|esponja|pano|multiuso|luva/i],["hig",/sabonete|shampoo|pasta de dente|papel higi/i],["merc",/molho|creme de leite|vinagre|tempero|caf[eé]|azeite|[oó]leo|[aá]gua|nescau|a[cç]afr|chimichurri|amaciante de carne/i],
+  ["prot",/frango|carne|bife|hamb|ovo|iogurte|sardinha|atum/i],["carb",/arroz|macarr|p[aã]o|feij|aveia|batata|mandioca/i],["verde",/banana|ma[cç][aã]|mam[aã]o|alface|couve|tomate|cenoura|abobrinha|br[oó]colis|cebola|alho|repolho/i]];
+const adivinhar = n => (PISTAS.find(([,r]) => r.test(n)) || ["extra"])[0];
 function acabou(id){
   const item = emCasa().find(i => i.id === id); if(!item) return;
   const nome = item.nome.replace(/ \((congelador|geladeira|sacada)\)$/i, ""), igual = i => i.nome.toLowerCase().startsWith(nome.toLowerCase());
   salvar("lista", {itens: listaCompras().some(igual) ? listaCompras().map(i => igual(i) ? {...i, fora:false} : i)
-    : [...listaCompras(), {id:item.id, nome, qtd: item.g ? item.qtd : "", g: item.g || (item.tipo === "limpeza" ? "casa" : adivinhar(nome))}]});
+    : [...listaCompras(), {id:item.id, nome, qtd: item.g ? item.qtd : "", g: item.g || adivinhar(nome)}]});
   salvar("despensa", {itens: emCasa().filter(i => i.id !== id)});
 }
 function tirar(id, fora){ salvar("lista", {itens: listaCompras().map(i => i.id === id ? {...i, fora} : i)}); }
