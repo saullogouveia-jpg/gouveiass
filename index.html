@@ -77,12 +77,6 @@ input[type=text],input[type=date],input[type=time],select{font:16px var(--f-body
 .semana button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .semana button:disabled{opacity:.4}
 .stats+.card,.card+.card{margin-top:10px}
-.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;padding:12px 12px 4px;text-align:center;font-size:12px}
-.cal b{color:var(--muted)}
-.cal i{font-style:normal;padding:7px 0;border-radius:8px;border:1px solid var(--line)}
-.cal i.sim{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
-.cal i.hoje{outline:2px solid var(--ink);outline-offset:1px}
-.cal i.depois{opacity:.35}
 .ajuda{margin:0;padding:8px 14px 12px;color:var(--muted);font-size:13px}
 .graf{padding-bottom:4px}
 .graf svg{display:block;width:100%;height:auto;padding:0 10px;box-sizing:border-box;overflow:visible}
@@ -249,18 +243,8 @@ const diasDesde = d => d ? Math.max(0, Math.round((new Date(iso()) - new Date(d)
 const diasSemFumar = () => diasDesde(doc("perfil").parou);
 
 const campo = (id, rotulo, tipo, valor) => `<div class="field"><label for="${id}">${rotulo}</label><input type="${tipo==="date"?"date":"text"}" ${tipo==="number"?'inputmode="decimal"':""} id="${id}" data-perfil="${id}" value="${esc(valor ?? "")}" ${tipo==="date"?`max="${iso()}"`:""} ${pronto?"":"disabled"}></div>`;
-// assiduidade conta só treino (caminhada): refeição é todo dia, não entra
-const treinou = data => !!doc("dia-"+data).caminhou;
 const diaRel = n => { const h = new Date(); return new Date(h.getFullYear(), h.getMonth(), h.getDate()+n, 12); };
 const segundaDe = semanas => -((new Date().getDay()+6)%7) - 7*semanas;   // deslocamento até a segunda-feira
-
-function assiduidade(){
-  const ini = segundaDe(3), dias = Array.from({length:28}, (_,i) => { const d = diaRel(ini+i), data = iso(d); return {data, num:d.getDate(), feito:treinou(data) && data <= iso(), futuro:data > iso(), hoje:data === iso()}; });
-  const total = dias.filter(d => d.feito).length;
-  const naMeta = [0,7,14,21].filter(i => dias.slice(i,i+7).filter(d => d.feito).length >= 3).length;
-  return `${h2("Assiduidade","accent","últimas 4 semanas")}<div class="stats">${stat(total, total === 1 ? "dia de caminhada" : "dias de caminhada")}${stat(naMeta+" / 4", "semanas na meta")}</div>
-  <div class="card"><div class="cal">${["S","T","Q","Q","S","S","D"].map(l => `<b>${l}</b>`).join("")}${dias.map(d => `<i class="${d.feito ? "sim" : ""}${d.futuro ? " depois" : ""}${d.hoje ? " hoje" : ""}" title="${br(d.data)}${d.feito ? ": caminhou" : ""}">${d.num}</i>`).join("")}</div><p class="ajuda">Pinta o dia em que você caminhou. A meta é 3 por semana.</p></div>`;
-}
 
 function graficoCaminhadas(){
   const sem = Array.from({length:6}, (_,i) => { const ini = segundaDe(5-i); return {ini:br(iso(diaRel(ini))).slice(0,5), n:Array.from({length:7}, (_,j) => doc("dia-"+iso(diaRel(ini+j))).caminhou).filter(Boolean).length}; });
@@ -355,11 +339,9 @@ const telas = {
     return `<h1>Progresso</h1><p class="sub">Sua saúde e o que você está cortando.</p>
     <div class="stats">${stat(pesoAtual() ? kg(pesoAtual())+" kg" : "–", pesos.length ? "peso"+(dif === null ? " atual" : ", "+sinal(dif)) : "peso estimado")}${stat(andou+" / 3", "caminhadas: feitas / meta")}${stat(fumo ?? "–", "dias sem fumar")}${stat(seco ?? "–", "dias sem beber")}</div>
 
-    ${assiduidade()}
-
-    ${h2("Saúde: peso","prot")}<div class="card"><form class="form" data-form="peso"><input type="text" inputmode="decimal" id="novo-peso" placeholder="Peso (kg)" aria-label="Peso em quilos" required><input type="date" id="peso-data" value="${iso()}" max="${iso()}" aria-label="Dia da pesagem"><button class="primary">Anotar</button></form><details id="d-peso"><summary style="--c:var(--prot)">Histórico (${pesos.length} ${pesos.length === 1 ? "pesagem" : "pesagens"})</summary>${pesos.length ? graficoPeso(pesos) : vazio("Nenhuma pesagem anotada ainda.")}${pesos.map((x,i,l) => ({...x, muda: i ? x.kg-l[i-1].kg : null})).reverse().map(x => `<div class="row"><span class="txt">${br(x.data)}${x.muda === null ? "" : `<br><span class="qty">${sinal(x.muda)}</span>`}</span><span class="qty">${kg(x.kg)} kg</span><button class="link" data-acao="apagar-peso" data-v="${x.data}">apagar</button></div>`).join("")}</details></div>
-    ${h2("Saúde: caminhada","extra","semana de segunda a domingo")}<div class="stats">${stat(3, "meta por semana")}${stat(andou, "executadas")}</div><div class="card"><div class="row"><span class="txt"><b style="--c:var(--extra)">${andou < 3 ? (3-andou === 1 ? "Falta 1 para a meta" : "Faltam "+(3-andou)+" para a meta") : andou === 3 ? "Meta batida" : "Meta batida, "+(andou-3)+" além da meta"}</b><span class="bar" style="display:block;margin-top:8px" role="img" aria-label="${andou} de 3 caminhadas"><i style="width:${Math.min(100,andou/3*100)}%;background:var(--extra)"></i></span></span></div><div class="semana">${semana.map(d => `<button data-acao="andar" data-v="${d.data}" aria-pressed="${d.feito}" ${pronto ? "" : "disabled"}>${d.nome}<span>${d.feito ? "✓" : "·"}</span></button>`).join("")}</div>${vazio("Toque no dia em que caminhou 20 minutos.")}</div>
+    ${h2("Assiduidade: caminhada","extra","segunda a domingo")}<div class="stats">${stat(3, "meta por semana")}${stat(andou, "executadas")}</div><div class="card"><div class="row"><span class="txt"><b style="--c:var(--extra)">${andou < 3 ? (3-andou === 1 ? "Falta 1 para a meta" : "Faltam "+(3-andou)+" para a meta") : andou === 3 ? "Meta batida" : "Meta batida, "+(andou-3)+" além da meta"}</b><span class="bar" style="display:block;margin-top:8px" role="img" aria-label="${andou} de 3 caminhadas"><i style="width:${Math.min(100,andou/3*100)}%;background:var(--extra)"></i></span></span></div><div class="semana">${semana.map(d => `<button data-acao="andar" data-v="${d.data}" aria-pressed="${d.feito}" ${pronto ? "" : "disabled"}>${d.nome}<span>${d.feito ? "✓" : "·"}</span></button>`).join("")}</div>${vazio("Toque no dia em que caminhou 20 minutos.")}</div>
     ${graficoCaminhadas()}
+    ${h2("Saúde: peso","prot")}<div class="card"><form class="form" data-form="peso"><input type="text" inputmode="decimal" id="novo-peso" placeholder="Peso (kg)" aria-label="Peso em quilos" required><input type="date" id="peso-data" value="${iso()}" max="${iso()}" aria-label="Dia da pesagem"><button class="primary">Anotar</button></form><details id="d-peso"><summary style="--c:var(--prot)">Histórico (${pesos.length} ${pesos.length === 1 ? "pesagem" : "pesagens"})</summary>${pesos.length ? graficoPeso(pesos) : vazio("Nenhuma pesagem anotada ainda.")}${pesos.map((x,i,l) => ({...x, muda: i ? x.kg-l[i-1].kg : null})).reverse().map(x => `<div class="row"><span class="txt">${br(x.data)}${x.muda === null ? "" : `<br><span class="qty">${sinal(x.muda)}</span>`}</span><span class="qty">${kg(x.kg)} kg</span><button class="link" data-acao="apagar-peso" data-v="${x.data}">apagar</button></div>`).join("")}</details></div>
     ${h2("Saúde: sono","fruta", sonos.length ? "média "+horas(sonos.reduce((t,x) => t+x.h,0)/sonos.length) : "")}<div class="card">${sonos.length ? [...sonos].reverse().map(x => `<div class="row"><span class="txt">${br(x.data)}<br><span class="qty">${x.de} às ${x.ate}</span></span><span class="qty">${horas(x.h)}</span></div>`).join("") : vazio("Anote o sono na aba Hoje.")}</div>
 
     ${h2("Vícios: cigarro","verde", fumo === null ? "" : "meta: "+marco+" dias")}<div class="card">${barra(fumo, `${fumo ?? "–"} de ${marco} dias sem ${esc(p.marca || "fumar")}`, poupado === null ? "" : reais(poupado)+" economizados")}
