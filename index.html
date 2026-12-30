@@ -282,10 +282,14 @@ function contador(c){
   const fumo = c === "fumei", datas = datasDe(c), ultima = datas.at(-1), n = diasDesde(ultima);
   if(!ultima) return `<div class="card">${campo(INICIO[c], fumo ? "Último cigarro" : "Última vez que você bebeu", "date", "")}</div>`;
   const nome = fumo ? esc(doc("perfil").marca || "fumar") : "beber", poupado = fumo ? economia() : null;
-  const lista = [...registros(c)].reverse().map(r => { const antes = datas.filter(d => d < r.data).at(-1), sem = antes ? Math.round((new Date(r.data) - new Date(antes)) / 864e5) - 1 : null;
-    return `<div class="row"><span class="txt">${br(r.data)}: ${fumo ? "fumei" : "bebi"}${r.oque ? " "+esc(r.oque) : ""}${sem === null ? "" : `<br><span class="qty">depois de ${sem} ${sem === 1 ? "dia" : "dias"} sem</span>`}</span><button class="link" data-acao="apagar-vez" data-v="${c}|${r.data}">apagar</button></div>`; }).join("");
-  return `<div class="card"><div class="row"><span class="txt"><b style="--c:var(--verde)">${n === 1 ? "dia" : "dias"} sem ${nome}</b><span class="qty">desde ${br(ultima)}${poupado === null ? "" : " · "+reais(poupado)+" economizados"}</span></span><span style="font:700 32px var(--f-title)">${n}</span></div>
-  <details id="d-${c}"><summary style="--c:var(--verde)">${fumo ? "Fumei de novo" : "Bebi"} (anotar o dia)</summary><form class="form" data-form="${c}"><input type="date" id="${c}-data" value="${iso()}" max="${iso()}" aria-label="Dia">${fumo ? "" : `<input type="text" id="bebi-oque" placeholder="O que bebeu (opcional)" aria-label="O que bebeu">`}<button class="primary">Anotar</button></form>${lista}</details></div>`;
+  const br2 = d => br(d).slice(0,5), dias = n => n+(n === 1 ? " dia" : " dias");
+  // dias limpos entre duas vezes (não conta o dia em que fumou/bebeu)
+  const sem = (de, ate) => Math.max(0, Math.round((new Date(ate) - new Date(de)) / 864e5) - 1);
+  const antes = datas.length > 1 ? `<div class="row"><span class="txt">Antes disso você ficou<br><span class="qty">de ${br2(datas.at(-2))} até ${br2(ultima)}</span></span><span style="font:700 24px var(--f-title)">${dias(sem(datas.at(-2), ultima))}</span></div>` : "";
+  const lista = datas.map((d,i) => { const r = registros(c).find(x => x.data === d);
+    return `<div class="row"><span class="txt">${br(d)}: ${fumo ? "fumei" : "bebi"}${r?.oque ? " "+esc(r.oque) : ""}${i ? `<br><span class="qty">depois de ${dias(sem(datas[i-1], d))} sem</span>` : ""}</span>${r ? `<button class="link" data-acao="apagar-vez" data-v="${c}|${d}">apagar</button>` : ""}</div>`; }).reverse().join("");
+  return `<div class="card"><div class="row"><span class="txt"><b style="--c:var(--verde)">${n === 1 ? "dia" : "dias"} sem ${nome}</b><span class="qty">desde ${br(ultima)}${poupado === null ? "" : " · "+reais(poupado)+" economizados"}</span></span><span style="font:700 32px var(--f-title)">${n}</span></div>${antes}
+  <details id="d-${c}"><summary style="--c:var(--verde)">${fumo ? "Fumei de novo" : "Bebi"}: anotar e ver histórico</summary><form class="form" data-form="${c}"><input type="date" id="${c}-data" value="${iso()}" max="${iso()}" aria-label="Dia">${fumo ? "" : `<input type="text" id="bebi-oque" placeholder="O que bebeu (opcional)" aria-label="O que bebeu">`}<button class="primary">Anotar</button></form>${lista}</details></div>`;
 }
 
 const telas = {
