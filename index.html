@@ -294,17 +294,17 @@ const telas = {
     const dif = pesos.length > 1 ? pesos.at(-1).kg - pesos[0].kg : null, kg = n => n.toLocaleString("pt-BR",{maximumFractionDigits:1});
     const sinal = n => (n>0?"+":"")+kg(n)+" kg";
     const hoje = new Date(), segunda = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()-(hoje.getDay()+6)%7);
-    const semana = Array.from({length:7}, (_,i) => { const d = new Date(segunda); d.setDate(d.getDate()+i); const data = iso(d); return {data, nome:DIAS[d.getDay()].slice(0,3), feito:!!doc("dia-"+data).caminhou, futuro:data > iso()}; });
+    const semana = Array.from({length:7}, (_,i) => { const d = new Date(segunda); d.setDate(d.getDate()+i); const data = iso(d); return {data, nome:DIAS[d.getDay()].slice(0,3), feito:!!doc("dia-"+data).caminhou}; });
     const andou = semana.filter(d => d.feito).length;
     const fumo = diasSemFumar(), poupado = economia(), seco = diasDesde(p.bebeu);
     const proximo = d => MARCOS.find(m => m > (d||0)) || (d||0)+365, marco = proximo(fumo);
     const barra = (d, texto, extra="") => `<div class="row"><span class="txt"><b style="--c:var(--verde)">${texto}</b>${extra}<span class="bar" style="display:block;margin-top:8px" role="img" aria-label="${d||0} de ${proximo(d)} dias"><i style="width:${Math.min(100,(d||0)/proximo(d)*100)}%;background:var(--verde)"></i></span></span></div>`;
     const vazio = t => `<div class="row"><span class="txt" style="color:var(--muted)">${t}</span></div>`;
     return `<h1>Progresso</h1><p class="sub">Sua saúde e o que você está cortando.</p>
-    <div class="stats">${stat(pesoAtual() ? kg(pesoAtual())+" kg" : "–", pesos.length ? "peso"+(dif === null ? " atual" : ", "+sinal(dif)) : "peso estimado")}${stat(andou+" de 3", "caminhadas na semana")}${stat(fumo ?? "–", "dias sem fumar")}${stat(seco ?? "–", "dias sem beber")}</div>
+    <div class="stats">${stat(pesoAtual() ? kg(pesoAtual())+" kg" : "–", pesos.length ? "peso"+(dif === null ? " atual" : ", "+sinal(dif)) : "peso estimado")}${stat(andou, "caminhadas na semana (meta: 3)")}${stat(fumo ?? "–", "dias sem fumar")}${stat(seco ?? "–", "dias sem beber")}</div>
 
     ${h2("Saúde: peso","prot","1 vez por semana")}<div class="card"><form class="form" data-form="peso"><input type="text" inputmode="decimal" id="novo-peso" placeholder="Peso de hoje (kg)" aria-label="Peso de hoje em quilos" required><button class="primary">Anotar</button></form>${pesos.slice(-8).map((x,i,l) => ({...x, muda: i ? x.kg-l[i-1].kg : null})).reverse().map(x => `<div class="row"><span class="txt">${br(x.data)}${x.muda === null ? "" : `<br><span class="qty">${sinal(x.muda)}</span>`}</span><span class="qty">${kg(x.kg)} kg</span><button class="link" data-acao="apagar-peso" data-v="${x.data}">apagar</button></div>`).join("")}</div>
-    ${h2("Saúde: caminhada","extra",andou+" de 3")}<div class="card"><div class="semana">${semana.map(d => `<button data-acao="andar" data-v="${d.data}" aria-pressed="${d.feito}" ${d.futuro || !pronto ? "disabled" : ""}>${d.nome}<span>${d.feito ? "✓" : "·"}</span></button>`).join("")}</div>${vazio("Toque no dia em que caminhou 20 minutos.")}</div>
+    ${h2("Saúde: caminhada","extra", andou >= 3 ? "meta batida" : andou+" de 3")}<div class="card"><div class="semana">${semana.map(d => `<button data-acao="andar" data-v="${d.data}" aria-pressed="${d.feito}" ${pronto ? "" : "disabled"}>${d.nome}<span>${d.feito ? "✓" : "·"}</span></button>`).join("")}</div>${vazio("Toque no dia em que caminhou 20 minutos.")}</div>
     ${h2("Saúde: sono","fruta", sonos.length ? "média "+horas(sonos.reduce((t,x) => t+x.h,0)/sonos.length) : "")}<div class="card">${sonos.length ? [...sonos].reverse().map(x => `<div class="row"><span class="txt">${br(x.data)}<br><span class="qty">${x.de} às ${x.ate}</span></span><span class="qty">${horas(x.h)}</span></div>`).join("") : vazio("Anote o sono na aba Hoje.")}</div>
 
     ${h2("Vícios: cigarro","verde", fumo === null ? "" : "meta: "+marco+" dias")}<div class="card">${barra(fumo, `${fumo ?? "–"} de ${marco} dias sem ${esc(p.marca || "fumar")}`, poupado === null ? "" : reais(poupado)+" economizados")}
