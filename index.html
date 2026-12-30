@@ -188,7 +188,6 @@ const stat = (v, r) => `<div class="stat"><strong>${v}</strong><span>${r}</span>
 
 let sugestao = null, baixar = null, instalar = false, desktop = null;
 const nativo = window.Nativo || null;   // só existe no app Android
-const MARCOS = [7,14,30,60,90,180,365];
 function economia(){
   const p = doc("perfil"), d = diasSemFumar();
   return d !== null && p.preco && p.cigarros ? d*p.cigarros/20*p.preco : null;
@@ -337,8 +336,7 @@ const telas = {
     const semana = Array.from({length:7}, (_,i) => { const d = new Date(segunda); d.setDate(d.getDate()+i); const data = iso(d); return {data, nome:DIAS[d.getDay()].slice(0,3), feito:!!doc("dia-"+data).caminhou}; });
     const andou = semana.filter(d => d.feito).length;
     const fumo = diasSemFumar(), poupado = economia(), seco = diasDesde(p.bebeu);
-    const proximo = d => MARCOS.find(m => m > (d||0)) || (d||0)+365, marco = proximo(fumo);
-    const barra = (d, texto, extra="") => `<div class="row"><span class="txt"><b style="--c:var(--verde)">${texto}</b>${extra}<span class="bar" style="display:block;margin-top:8px" role="img" aria-label="${d||0} de ${proximo(d)} dias"><i style="width:${Math.min(100,(d||0)/proximo(d)*100)}%;background:var(--verde)"></i></span></span></div>`;
+    const total = (d, texto, extra="") => `<div class="row"><span class="txt"><b style="--c:var(--verde)">${texto}</b>${extra}</span><span class="qty" style="font-size:28px;color:var(--ink);font-weight:700">${d ?? "–"}</span></div>`;
     const vazio = t => `<div class="row"><span class="txt" style="color:var(--muted)">${t}</span></div>`;
     return `<h1>Progresso</h1><p class="sub">Sua saúde e o que você está cortando.</p>
     <div class="stats">${stat(pesoAtual() ? kg(pesoAtual())+" kg" : "–", pesos.length ? "peso"+(dif === null ? " atual" : ", "+sinal(dif)) : "peso estimado")}${stat(andou+" / 3", "caminhadas: feitas / meta")}${stat(fumo ?? "–", "dias sem fumar")}${stat(seco ?? "–", "dias sem beber")}</div>
@@ -348,9 +346,9 @@ const telas = {
     ${h2("Saúde: peso","prot")}<div class="card"><form class="form" data-form="peso"><input type="text" inputmode="decimal" id="novo-peso" placeholder="Peso (kg)" aria-label="Peso em quilos" required><input type="date" id="peso-data" value="${iso()}" max="${iso()}" aria-label="Dia da pesagem"><button class="primary">Anotar</button></form><details id="d-peso"><summary style="--c:var(--prot)">Histórico (${pesos.length} ${pesos.length === 1 ? "pesagem" : "pesagens"})</summary>${pesos.length ? graficoPeso(pesos) : vazio("Nenhuma pesagem anotada ainda.")}${pesos.map((x,i,l) => ({...x, muda: i ? x.kg-l[i-1].kg : null})).reverse().map(x => `<div class="row"><span class="txt">${br(x.data)}${x.muda === null ? "" : `<br><span class="qty">${sinal(x.muda)}</span>`}</span><span class="qty">${kg(x.kg)} kg</span><button class="link" data-acao="apagar-peso" data-v="${x.data}">apagar</button></div>`).join("")}</details></div>
     ${h2("Saúde: sono","fruta", sonos.length ? "média "+horas(sonos.reduce((t,x) => t+x.h,0)/sonos.length) : "")}<div class="card">${formSono()}${sonos.length ? [...sonos].reverse().map(x => `<div class="row"><span class="txt">${br(x.data)}<br><span class="qty">${x.de} às ${x.ate}</span></span><span class="qty">${horas(x.h)}</span></div>`).join("") : ""}</div>
 
-    ${h2("Vícios: cigarro","verde", fumo === null ? "" : "meta: "+marco+" dias")}<div class="card">${barra(fumo, `${fumo ?? "–"} de ${marco} dias sem ${esc(p.marca || "fumar")}`, poupado === null ? "" : reais(poupado)+" economizados")}
+    ${h2("Vícios: cigarro","verde")}<div class="card">${total(fumo, `${fumo === 1 ? "dia" : "dias"} sem ${esc(p.marca || "fumar")}`, poupado === null ? "" : reais(poupado)+" economizados")}
     <details id="d-cigarro"><summary style="--c:var(--verde)">Mudar dados do cigarro</summary>${campo("parou","Dia do último cigarro","date",p.parou)}${campo("marca","Marca que você fumava","text",p.marca)}${campo("preco","Preço do maço (R$)","number",p.preco)}${campo("cigarros","Quantos cigarros por dia","number",p.cigarros)}</details></div>
-    ${h2("Vícios: bebida","verde", seco === null ? "" : "meta: "+proximo(seco)+" dias")}<div class="card">${seco === null ? campo("bebeu","Última vez que você bebeu","date","") : barra(seco, `${seco} de ${proximo(seco)} dias sem beber`)+`<details id="d-bebida"><summary style="--c:var(--verde)">Mudar a data (bebi de novo)</summary>${campo("bebeu","Última vez que você bebeu","date",p.bebeu)}</details>`}</div>
+    ${h2("Vícios: bebida","verde")}<div class="card">${seco === null ? campo("bebeu","Última vez que você bebeu","date","") : total(seco, `${seco === 1 ? "dia" : "dias"} sem beber`)+`<details id="d-bebida"><summary style="--c:var(--verde)">Mudar a data (bebi de novo)</summary>${campo("bebeu","Última vez que você bebeu","date",p.bebeu)}</details>`}</div>
     <p class="note">Antes de treino pesado, faça um check-up de pressão, glicose e colesterol. O cardápio é um ponto de partida (cerca de 2.000 kcal) e não substitui nutricionista.</p>`;
   }
 };
