@@ -285,8 +285,13 @@ function contador(c){
   const dias = n => n+(n === 1 ? " dia" : " dias");
   // dias limpos entre duas vezes (não conta o dia em que fumou/bebeu)
   const sem = (de, ate) => Math.max(0, Math.round((new Date(ate) - new Date(de)) / 864e5) - 1);
-  const lista = datas.map((d,i) => { const r = registros(c).find(x => x.data === d);
-    return `<div class="row"><span class="txt">${br(d)}: ${fumo ? "fumei" : "bebi"}${r?.oque ? " "+esc(r.oque) : ""}${i ? `<br><span class="qty">tinha ficado ${dias(sem(datas[i-1], d))} sem ${fumo ? "fumar" : "beber"}</span>` : `<br><span class="qty">começo do histórico</span>`}</span>${r ? `<button class="link" data-acao="apagar-vez" data-v="${c}|${d}">apagar</button>` : ""}</div>`; }).reverse().join("");
+  // cada linha: quanto tempo ficou sem e em que dia parou a contagem
+  const verbo = fumo ? "fumou" : "bebeu";
+  const lista = datas.map((d,i) => { const r = registros(c).find(x => x.data === d); if(!i && !r) return "";
+    const quando = `${verbo}${r?.oque ? " "+esc(r.oque) : ""} no dia ${br(d)}`;
+    const texto = i ? `<b style="display:block;font-size:17px">${dias(sem(datas[i-1], d))} sem ${fumo ? "fumar" : "beber"}</b><span class="qty">Aí ${quando}</span>` : quando[0].toUpperCase()+quando.slice(1);
+    return `<div class="row"><span class="txt">${texto}</span>${r ? `<button class="link" data-acao="apagar-vez" data-v="${c}|${d}">apagar</button>` : ""}</div>`; }).reverse().join("")
+    || `<div class="row"><span class="txt" style="color:var(--muted)">Nada anotado ainda.</span></div>`;
   return `<div class="card"><div class="row"><span class="txt"><b style="--c:var(--verde)">${n === 1 ? "dia" : "dias"} sem ${nome}</b><span class="qty">desde ${br(ultima)}${poupado === null ? "" : " · "+reais(poupado)+" economizados"}</span></span><span style="font:700 32px var(--f-title)">${n}</span></div>
   <details id="d-${c}"><summary style="--c:var(--verde)">${fumo ? "Fumei de novo" : "Bebi"} (anotar o dia)</summary><form class="form" data-form="${c}"><input type="date" id="${c}-data" value="${iso()}" max="${iso()}" aria-label="Dia">${fumo ? "" : `<input type="text" id="bebi-oque" placeholder="O que bebeu (opcional)" aria-label="O que bebeu">`}<button class="primary">Anotar</button></form></details><div class="row"><b class="txt">Histórico</b></div>${lista}</div>`;
 }
