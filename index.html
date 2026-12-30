@@ -86,6 +86,8 @@ input[type=text],input[type=date],input[type=time],select{font:16px var(--f-body
 .graf .meta{stroke:var(--muted);stroke-width:1;stroke-dasharray:4 4}
 .graf polyline{fill:none;stroke:var(--prot);stroke-width:2;stroke-linejoin:round}
 .graf circle{fill:var(--prot);stroke:var(--card,var(--bg));stroke-width:2}
+.topo{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.eu{width:76px;height:76px;object-fit:cover;border-radius:22px;border:3px solid var(--accent)}
 .bar{height:8px;background:var(--line);border-radius:99px;margin-top:14px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent)}
 .note{color:var(--muted);font-size:14px;margin-top:12px}
@@ -277,7 +279,7 @@ const telas = {
     const prox = HORARIOS.find(([id,h]) => !feitos[id] && min(h) >= m - 45);
     const devia = Math.min(metaAgua(), horasAgua().filter(h => min(h) <= m).length*500);
     const noite = (doc("sono").lista || []).find(x => x.data === iso());
-    return `<h1>${DIAS[agora.getDay()]}</h1><p class="sub">${agora.toLocaleDateString("pt-BR",{day:"numeric",month:"long"})}</p>
+    return `<div class="topo"><div><h1>${DIAS[agora.getDay()]}</h1><p class="sub">${agora.toLocaleDateString("pt-BR",{day:"numeric",month:"long"})}</p></div><img class="eu" src="foto.jpg" alt="Sua foto" onerror="this.remove()"></div>
     <div class="stats">${stat(litros(agua), "de "+litros(metaAgua())+" de água")}${stat(noite ? horas(noite.h) : "–", "de sono (estimado)")}${stat(prox ? prox[1] : "–", prox ? "próxima: "+prox[2].toLowerCase() : "refeições de hoje encerradas")}${stat(fumo ?? "–", "dias sem fumar")}</div>
     <div class="seg"><button class="primary" data-acao="agua" data-v="500">+ 500 ml de água</button><button data-acao="agua" data-v="-500" style="flex:0 0 auto">Desfazer</button></div>
     ${agua < devia ? `<p class="note">A esta hora o ideal era ter bebido ${litros(devia)}.</p>` : ""}
