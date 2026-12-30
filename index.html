@@ -299,16 +299,12 @@ const telas = {
     const fumo = diasSemFumar(), poupado = economia(), seco = diasDesde(p.bebeu);
     const proximo = d => MARCOS.find(m => m > (d||0)) || (d||0)+365, marco = proximo(fumo);
     const barra = (d, texto, extra="") => `<div class="row"><span class="txt"><b style="--c:var(--verde)">${texto}</b>${extra}<span class="bar" style="display:block;margin-top:8px" role="img" aria-label="${d||0} de ${proximo(d)} dias"><i style="width:${Math.min(100,(d||0)/proximo(d)*100)}%;background:var(--verde)"></i></span></span></div>`;
-    const meta = p.metaPassos || 5000, milhar = n => n.toLocaleString("pt-BR");
-    const passos = Array.from({length:7}, (_,i) => { const d = new Date(hoje); d.setDate(d.getDate()-i); const data = iso(d); return {data, n:doc("dia-"+data).passos}; }).filter(x => x.n);
-    const deHoje = doc("dia-"+iso()).passos || 0;
     const vazio = t => `<div class="row"><span class="txt" style="color:var(--muted)">${t}</span></div>`;
     return `<h1>Progresso</h1><p class="sub">Sua saúde e o que você está cortando.</p>
     <div class="stats">${stat(pesoAtual() ? kg(pesoAtual())+" kg" : "–", pesos.length ? "peso"+(dif === null ? " atual" : ", "+sinal(dif)) : "peso estimado")}${stat(andou+" / 3", "caminhadas: feitas / meta")}${stat(fumo ?? "–", "dias sem fumar")}${stat(seco ?? "–", "dias sem beber")}</div>
 
     ${h2("Saúde: peso","prot","1 vez por semana")}<div class="card"><form class="form" data-form="peso"><input type="text" inputmode="decimal" id="novo-peso" placeholder="Peso de hoje (kg)" aria-label="Peso de hoje em quilos" required><button class="primary">Anotar</button></form>${pesos.slice(-8).map((x,i,l) => ({...x, muda: i ? x.kg-l[i-1].kg : null})).reverse().map(x => `<div class="row"><span class="txt">${br(x.data)}${x.muda === null ? "" : `<br><span class="qty">${sinal(x.muda)}</span>`}</span><span class="qty">${kg(x.kg)} kg</span><button class="link" data-acao="apagar-peso" data-v="${x.data}">apagar</button></div>`).join("")}</div>
     ${h2("Saúde: caminhada","extra","semana de segunda a domingo")}<div class="stats">${stat(3, "meta por semana")}${stat(andou, "executadas")}</div><div class="card"><div class="row"><span class="txt"><b style="--c:var(--extra)">${andou < 3 ? (3-andou === 1 ? "Falta 1 para a meta" : "Faltam "+(3-andou)+" para a meta") : andou === 3 ? "Meta batida" : "Meta batida, "+(andou-3)+" além da meta"}</b><span class="bar" style="display:block;margin-top:8px" role="img" aria-label="${andou} de 3 caminhadas"><i style="width:${Math.min(100,andou/3*100)}%;background:var(--extra)"></i></span></span></div><div class="semana">${semana.map(d => `<button data-acao="andar" data-v="${d.data}" aria-pressed="${d.feito}" ${pronto ? "" : "disabled"}>${d.nome}<span>${d.feito ? "✓" : "·"}</span></button>`).join("")}</div>${vazio("Toque no dia em que caminhou 20 minutos.")}</div>
-    ${h2("Saúde: passos","carb","copie do app Fitness")}<div class="stats">${stat(milhar(meta), "meta por dia")}${stat(milhar(deHoje), "passos hoje")}</div><div class="card"><div class="row"><span class="txt"><b style="--c:var(--carb)">${deHoje >= meta ? "Meta batida" : "Faltam "+milhar(meta-deHoje)+" passos"}</b><span class="bar" style="display:block;margin-top:8px" role="img" aria-label="${deHoje} de ${meta} passos"><i style="width:${Math.min(100,deHoje/meta*100)}%;background:var(--carb)"></i></span></span></div><form class="form" data-form="passos"><input type="text" inputmode="numeric" id="novos-passos" placeholder="Número de passos" aria-label="Número de passos" required><select id="passos-dia" aria-label="De que dia"><option value="0">Hoje</option><option value="1">Ontem</option></select><button class="primary">Anotar</button></form>${passos.map(x => `<div class="row"><span class="txt">${br(x.data)}</span><span class="qty">${milhar(x.n)} passos${x.n >= meta ? " ✓" : ""}</span></div>`).join("")}<details id="d-passos"><summary style="--c:var(--carb)">Mudar a meta</summary>${campo("metaPassos","Passos por dia","number",meta)}</details></div>
     ${h2("Saúde: sono","fruta", sonos.length ? "média "+horas(sonos.reduce((t,x) => t+x.h,0)/sonos.length) : "")}<div class="card">${sonos.length ? [...sonos].reverse().map(x => `<div class="row"><span class="txt">${br(x.data)}<br><span class="qty">${x.de} às ${x.ate}</span></span><span class="qty">${horas(x.h)}</span></div>`).join("") : vazio("Anote o sono na aba Hoje.")}</div>
 
     ${h2("Vícios: cigarro","verde", fumo === null ? "" : "meta: "+marco+" dias")}<div class="card">${barra(fumo, `${fumo ?? "–"} de ${marco} dias sem ${esc(p.marca || "fumar")}`, poupado === null ? "" : reais(poupado)+" economizados")}
@@ -358,7 +354,7 @@ document.addEventListener("click", e => {
 
 document.addEventListener("change", e => {
   const el = e.target, {acao, perfil} = el.dataset, dia = "dia-"+iso();
-  if(perfil) salvar("perfil", {[perfil]: ["parou","marca","bebeu"].includes(perfil) ? el.value.trim() : perfil === "metaPassos" ? Number(el.value.replace(/\D/g,"")) || null : num(el.value)});
+  if(perfil) salvar("perfil", {[perfil]: ["parou","marca","bebeu"].includes(perfil) ? el.value.trim() : num(el.value)});
   if(acao === "compra") comprar(el.id.slice(2));
   if(acao === "refeicao") salvar(dia, {feitos:{...doc(dia).feitos, [el.id.slice(3)]: el.checked}});
   if(acao === "pago") salvar("pagos-"+mesDe(mesContas), {ids:{...doc("pagos-"+mesDe(mesContas)).ids, [el.id.slice(3)]: el.checked}});
@@ -397,12 +393,6 @@ document.addEventListener("submit", e => {
     const nome = val("conta-nome"); if(!nome) return;
     limpar("conta-nome");
     salvar("contas", {lista:[...contas(), {id:"c"+Date.now(), nome}]});
-  }
-  if(f === "passos"){
-    const n = Number(val("novos-passos").replace(/\D/g,"")); if(!n) return;
-    const d = new Date(); d.setDate(d.getDate()-Number(val("passos-dia")));
-    limpar("novos-passos");
-    salvar("dia-"+iso(d), {passos:n});
   }
   if(f === "peso"){
     const kg = num(val("novo-peso")); if(!kg) return;
