@@ -89,6 +89,11 @@ input[type=text],input[type=date],input[type=time],select{font:16px var(--f-body
 .topo{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .eu{width:76px;height:76px;object-fit:cover;border-radius:22px;border:3px solid var(--accent)}
 #extra-texto{flex-basis:100%}
+.compra{display:flex;align-items:center;gap:2px;padding-right:6px;border-bottom:1px solid var(--line)}
+.compra:last-child{border-bottom:0}
+.compra .row{flex:1;min-width:0;border:0;gap:8px;padding-right:4px}
+.compra input.preco{flex:0 0 clamp(62px,19vw,74px);width:clamp(62px,19vw,74px);min-height:40px;padding:0 8px;text-align:right}
+#texto-lista{width:100%;box-sizing:border-box;margin-top:8px;font:14px var(--f-body);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px}
 .bar{height:8px;background:var(--line);border-radius:99px;margin-top:14px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent)}
 .note{color:var(--muted);font-size:14px;margin-top:12px}
@@ -140,8 +145,31 @@ function acabou(id){
   const item = emCasa().find(i => i.id === id); if(!item) return;
   const nome = item.nome.replace(/ \((congelador|geladeira|sacada)\)$/i, ""), igual = i => i.nome.toLowerCase().startsWith(nome.toLowerCase());
   salvar("lista", {itens: listaCompras().some(igual) ? listaCompras().map(i => igual(i) ? {...i, fora:false} : i)
-    : [...listaCompras(), {id:item.id, nome, qtd: item.g ? item.qtd : "", g: item.g || adivinhar(nome)}]});
+    : [...listaCompras(), {id:item.id, nome, qtd: item.g ? item.qtd : "", g: item.g || adivinhar(nome), ...(item.preco && {preco:item.preco})}]});
   salvar("despensa", {itens: emCasa().filter(i => i.id !== id)});
+}
+const aComprar = () => listaCompras().filter(i => !i.fora);
+function resumoPrecos(){
+  const l = aComprar(), sem = l.filter(i => !i.preco).length;
+  return stat(reais(l.reduce((t,i) => t+(i.preco||0), 0)), "total do que falta comprar") + stat(sem, sem === 1 ? "item sem preço" : "itens sem preço");
+}
+// salva a cada tecla sem redesenhar, pra não fechar o teclado
+function anotarPreco(id, texto){
+  if(!pronto) return;
+  dados.lista = {...doc("lista"), itens: listaCompras().map(i => { if(i.id !== id) return i; const {preco, ...resto} = i, v = num(texto); return v ? {...resto, preco:v} : resto; })};
+  gravar("lista", dados.lista);
+  $("#total-compras").innerHTML = resumoPrecos();
+}
+let copia = null;   // "ok" ou "manual", depois de tocar em copiar
+const textoLista = () => "*Lista de compras*\n" + Object.entries(GRUPOS).map(([g,nome]) => { const l = aComprar().filter(i => grupoDe(i.g) === g); return l.length ? "\n*"+nome+"*\n"+l.map(i => "- "+i.nome+(i.qtd ? ": "+i.qtd : "")).join("\n")+"\n" : ""; }).join("");
+async function copiarLista(){
+  const t = textoLista(), caixa = document.createElement("textarea");
+  caixa.value = t; caixa.readOnly = true; caixa.style.cssText = "position:fixed;opacity:0;top:0";
+  document.body.appendChild(caixa); caixa.select(); caixa.setSelectionRange(0, t.length);
+  let deu = false; try{ deu = document.execCommand("copy"); }catch{}
+  caixa.remove();
+  if(!deu) try{ await navigator.clipboard.writeText(t); deu = true; }catch{}
+  copia = deu ? "ok" : "manual"; desenhar();
 }
 function tirar(id, fora){ salvar("lista", {itens: listaCompras().map(i => i.id === id ? {...i, fora} : i)}); }
 // cerca de 2.000 kcal por dia; pesos da comida já pronta
@@ -245,6 +273,21 @@ function calendario(){
   return ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//meuplano//PT-BR",...HORARIOS.map(([id,h,n]) => evento(id,h,n)),...horasAgua().map((h,i) => evento("agua"+i,h,"Beber 500 ml de água")),"END:VCALENDAR"].join("\r\n");
 }
 
+// um evento por mês, às 9h, no dia do vencimento de cada conta
+function calendarioContas(){
+  const carimbo = new Date().toISOString().replace(/[-:]|\.\d+/g,""), h = new Date();
+  const limpo = t => t.replace(/[\\;,]/g, "\\$&").replace(/\s*\n\s*/g, " ");
+  const evento = c => {
+    const quando = n => new Date(h.getFullYear(), h.getMonth()+n, Math.min(c.dia, new Date(h.getFullYear(), h.getMonth()+n+1, 0).getDate()), 12);
+    const primeiro = quando(c.dia < h.getDate() ? 1 : 0);
+    // dia 29, 30 ou 31: nos meses mais curtos vale o último dia
+    const regra = c.dia > 28 ? "BYMONTHDAY="+Array.from({length:c.dia-27}, (_,i) => 28+i).join(",")+";BYSETPOS=-1;" : "";
+    const titulo = limpo("Vence hoje: "+c.nome+(c.valor ? " ("+reais(c.valor)+")" : ""));
+    return ["BEGIN:VEVENT","UID:plano-conta-"+c.id+"@meuplano","DTSTAMP:"+carimbo,"DTSTART:"+iso(primeiro).replaceAll("-","")+"T090000","DURATION:PT10M","RRULE:FREQ=MONTHLY;"+regra+"COUNT=12","SUMMARY:"+titulo,"BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+titulo,"TRIGGER:PT0M","END:VALARM","END:VEVENT"].join("\r\n");
+  };
+  return ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//meuplano//PT-BR",...contas().filter(c => c.dia).map(evento),"END:VCALENDAR"].join("\r\n");
+}
+
 const diasDesde = d => d ? Math.max(0, Math.round((new Date(iso()) - new Date(d)) / 864e5)) : null;
 // "fumei" e "bebi" guardam os dias anotados; a contagem parte do mais recente
 const INICIO = {fumei:"parou", bebi:"bebeu"};
@@ -333,9 +376,12 @@ const telas = {
   compras(){
     const todos = listaCompras(), itens = todos.filter(i => !i.fora), fora = todos.filter(i => i.fora);
     const botao = (acao, id, texto, classe="") => `<button class="${classe}" data-acao="${acao}" data-v="${esc(id)}">${texto}</button>`;
-    return `<h1>Compras</h1><p class="sub">Comprou? Marque a caixinha e vai pra <b>Em casa</b>. Não vai comprar? Toque em <b>Tirar</b>.</p>
+    return `<h1>Compras</h1><p class="sub">Comprou? Marque a caixinha e vai pra <b>Em casa</b>. Não vai comprar? Toque em <b>Tirar</b>. No <b>R$</b>, ponha quanto custa a quantidade toda.</p>
+    <div class="stats" id="total-compras">${resumoPrecos()}</div>
+    <div class="seg"><button class="primary" data-acao="copiar">Copiar lista pro WhatsApp</button></div>
+    ${copia === "ok" ? `<p class="note">Copiado! Abra o WhatsApp e cole.</p>` : copia === "manual" ? `<p class="note">Não consegui copiar sozinho. Segure no texto abaixo, selecione tudo e copie.</p><textarea id="texto-lista" rows="8" readonly>${esc(textoLista())}</textarea>` : ""}
     ${ultimo ? `<div class="card" style="margin-top:14px"><div class="row"><span class="txt">Comprado: ${esc(ultimo.nome)}</span>${botao("desfazer","","Desfazer")}</div></div>` : ""}
-    ${Object.entries(GRUPOS).map(([g,nome]) => { const l = itens.filter(i => grupoDe(i.g) === g); return l.length ? h2(nome,g,g==="verde"?"pra 1 semana":"")+`<div class="card">${l.map(i => check("c-"+i.id, g, false, esc(i.nome)+(i.qtd?`<br><span class="qty">${esc(i.qtd)}</span>`:""), "", "compra").replace('<span class="qty"></span></label>', botao("tirar",i.id,"Tirar","link")+'</label>')).join("")}</div>` : ""; }).join("")}
+    ${Object.entries(GRUPOS).map(([g,nome]) => { const l = itens.filter(i => grupoDe(i.g) === g); return l.length ? h2(nome,g,g==="verde"?"pra 1 semana":"")+`<div class="card">${l.map(i => `<div class="compra">${check("c-"+i.id, g, false, esc(i.nome)+(i.qtd?`<br><span class="qty">${esc(i.qtd)}</span>`:""), "", "compra").replace('<span class="qty"></span></label>','</label>')}<input type="text" inputmode="decimal" class="preco" id="pr-${esc(i.id)}" data-preco="${esc(i.id)}" value="${i.preco ? i.preco.toLocaleString("pt-BR") : ""}" placeholder="R$" aria-label="Preço de ${esc(i.nome)}" ${pronto?"":"disabled"}>${botao("tirar",i.id,"Tirar","link")}</div>`).join("")}</div>` : ""; }).join("")}
     ${h2("Adicionar","accent")}<div class="card"><form class="form" data-form="item"><input type="text" id="novo-item" placeholder="Nome do item" aria-label="Nome do item" maxlength="60" required><input type="text" id="novo-qtd" placeholder="Quantidade" aria-label="Quantidade" maxlength="30"><select id="novo-grupo" aria-label="Grupo">${Object.entries(GRUPOS).map(([g,n]) => `<option value="${g}" ${g==="extra"?"selected":""}>${n}</option>`).join("")}</select><button class="primary">Adicionar</button></form></div>
     ${fora.length ? h2("Não vou comprar","line")+`<div class="card">${fora.map(i => `<div class="row"><span class="txt">${esc(i.nome)}</span>${botao("voltar",i.id,"Voltar")}${botao("apagar-item",i.id,"apagar","link")}</div>`).join("")}</div>` : ""}`;
   },
@@ -362,6 +408,8 @@ const telas = {
     <div class="seg"><button data-acao="mes" data-v="0" aria-pressed="${mesContas===0}">Este mês</button><button data-acao="mes" data-v="1" aria-pressed="${mesContas===1}">Próximo mês</button></div>
     <div class="stats">${stat(reais(soma(l)-pago), "falta pagar")}${stat(reais(pago), "já pago")}</div>
     ${h2(nome.charAt(0).toUpperCase()+nome.slice(1),"extra")}<div class="card">${l.map(c => `<div class="field"><div style="display:flex;align-items:center">${check("pg-"+c.id,"extra",pagos[c.id],esc(c.nome),"","pago").replace('class="row"','class="row" data-conta')}<button class="link" data-acao="apagar-conta" data-v="${esc(c.id)}">apagar</button></div><div class="form" style="padding:8px 0 0"><input type="text" inputmode="decimal" id="cv-${esc(c.id)}" data-conta="valor" placeholder="Valor (R$)" aria-label="Valor de ${esc(c.nome)}" value="${esc(c.valor ?? "")}"><input type="text" inputmode="numeric" id="cd-${esc(c.id)}" data-conta="dia" placeholder="Vence dia" aria-label="Dia do vencimento de ${esc(c.nome)}" value="${esc(c.dia ?? "")}"></div></div>`).join("")}</div>
+    ${baixar ? `<div class="seg"><button class="primary" data-acao="contas-calendario" ${l.some(c => c.dia) ? "" : "disabled"}>Pôr as contas no calendário</button></div>
+    <p class="note" id="recado-contas">Entram só as contas com dia de vencimento${l.some(c => !c.dia) ? " (falta o dia: "+esc(l.filter(c => !c.dia).map(c => c.nome).join(", "))+")" : ""}. Mudou alguma? Baixe de novo.</p>` : ""}
     <div class="card" style="margin-top:24px"><details id="d-mais"><summary style="--c:var(--line)">Mais opções: outro cartão e gastos</summary><div style="padding:0 0 4px"><form class="form" data-form="conta"><input type="text" id="conta-nome" placeholder="Ex.: outro cartão" aria-label="Nome da conta" maxlength="40" required><button class="primary">Adicionar</button></form></div>
     ${h2("Dinheiro deste mês","carb", p.orcamento ? "sobram "+reais(p.orcamento-total) : "gasto "+reais(total))}<div class="card">${campo("orcamento","Quanto quer gastar no mês (R$)","number",p.orcamento)}<form class="form" data-form="gasto"><input type="text" inputmode="decimal" id="gasto-valor" placeholder="Valor (R$)" aria-label="Valor do gasto" required><input type="text" id="gasto-desc" placeholder="Com o quê?" aria-label="Descrição do gasto" maxlength="60"><button class="primary">Anotar gasto</button></form>${doMes.slice(-10).reverse().map(g => `<div class="row"><span class="txt">${esc(g.desc || "Gasto")}<br><span class="qty">${br(g.data)}</span></span><span class="qty">${reais(g.valor)}</span><button class="link" data-acao="apagar-gasto" data-v="${esc(g.id)}">apagar</button></div>`).join("")}</div>
     </div></details></div>`;
@@ -404,11 +452,13 @@ function desenhar(){
 document.addEventListener("click", e => {
   marcarVisto();
   const b = e.target.closest("button"); if(!b) return;
-  if(b.dataset.aba){ confirmando = null; aba = b.dataset.aba; desenhar(); $("#main").scrollTop = 0; return; }
+  if(b.dataset.aba){ confirmando = null; copia = null; aba = b.dataset.aba; desenhar(); $("#main").scrollTop = 0; return; }
   const {acao, v} = b.dataset; if(!acao) return;
   e.preventDefault();
   const dia = "dia-"+iso();
   if(acao === "lembretes") baixar.save({filename:"lembretes.ics", data:calendario()}).catch(err => { if(err?.code !== "declined") $("#recado").textContent = "Não consegui baixar aqui. Crie alarmes no relógio nesses horários."; });
+  if(acao === "copiar") copiarLista();
+  if(acao === "contas-calendario") baixar.save({filename:"contas.ics", data:calendarioContas()}).catch(err => { if(err?.code !== "declined") $("#recado-contas").textContent = "Não consegui baixar aqui. Anote os vencimentos no Calendário."; });
   if(acao === "mes"){ mesContas = Number(v); desenhar(); }
   if(acao === "apagar-conta") salvar("contas", {lista: contas().filter(c => c.id !== v)});
   if(acao === "testar") nativo.testar(doc("config").tocar !== false);
@@ -428,6 +478,8 @@ document.addEventListener("click", e => {
   if(acao === "apagar-peso") salvar("peso", {lista: doc("peso").lista.filter(i => i.data !== v)});
   if(acao === "apagar-gasto") salvar("gastos", {lista: doc("gastos").lista.filter(i => i.id !== v)});
 });
+
+document.addEventListener("input", e => { if(e.target.dataset.preco) anotarPreco(e.target.dataset.preco, e.target.value); });
 
 document.addEventListener("change", e => {
   const el = e.target, {acao, perfil} = el.dataset, dia = "dia-"+iso();
@@ -540,7 +592,8 @@ async function iniciar(){
       dados = {...lido, ...fila};
       clearTimeout(demora);
       if(!pronto){ pronto = true; avisar(""); checarSono(); marcarVisto(true); }
-      desenhar();
+      // redesenhar agora fecharia o teclado de quem está digitando um preço
+      if(!document.activeElement?.dataset.preco) desenhar();
     }, falhou);
   }catch{ falhou(); }
 }
