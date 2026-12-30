@@ -157,7 +157,8 @@ const telas = {
   },
   compras(){
     const marc = doc("compras-"+periodo).marcados || {}, meus = (doc("meus").itens || []).filter(i => i.periodo === periodo);
-    const itens = [...COMPRAS[periodo].map(([id,g,n,q]) => ({id,g,n,q})), ...meus.map(i => ({id:i.id,g:"extra",n:i.nome,q:"",meu:true}))];
+    const ajustes = doc("ajustes").qtd || {};
+    const itens = [...COMPRAS[periodo].map(([id,g,n,q]) => ({id,g,n,q:ajustes[id] ?? q})), ...meus.map(i => ({id:i.id,g:GRUPOS[i.grupo]?i.grupo:"extra",n:i.nome,q:i.qtd||"",meu:true}))];
     const n = itens.filter(i => marc[i.id]).length;
     return `<h1>Compras</h1><p class="sub">${n} de ${itens.length} no carrinho</p><div class="bar"><i style="width:${itens.length?n/itens.length*100:0}%"></i></div>
     <div class="seg"><button data-acao="periodo" data-v="mes" aria-pressed="${periodo==="mes"}">Do mês</button><button data-acao="periodo" data-v="semana" aria-pressed="${periodo==="semana"}">Da semana</button></div>
