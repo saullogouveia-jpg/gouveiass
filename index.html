@@ -135,11 +135,11 @@ const REFEICOES = {
   cafe:{g:"carb", resumo:() => "Café, pão com presunto e queijo (ou 3 pães de queijo)",
     itens:[["Café, com ou sem açúcar","1 xícara"],["Pão","1 (50 g)"],["Presunto","2 fatias (30 g)"],["Queijo","2 fatias (30 g)"],["Ou, no lugar disso: pão de queijo","3 pequenos (80 g)"]]},
   almoco:{g:"prot", resumo:d => "150 g de arroz, 100 g de feijão, "+porcao(SEMANA[d][0]).toLowerCase()+" e salada",
-    itens:[["Arroz","3 colheres de servir (150 g)"],["Feijão (pode ser o pronto)","1 concha (100 g)"],["Carne ou frango","1 filé maior que a palma da mão (150 g)"],["Salada","à vontade"],["Azeite","1 colher de sopa"]]},
+    itens:[["Arroz","2 colheres grandes cheias (150 g)"],["Feijão (pode ser o pronto)","1 concha (100 g)"],["Carne ou frango","1 filé maior que a palma da mão (150 g)"],["Salada","à vontade"],["Azeite","1 colher de sopa"]]},
   lanche:{g:"verde", resumo:() => "1 banana com 30 g de aveia e 1 maçã",
     itens:[["Banana","1"],["Aveia","2 colheres de sopa (30 g)"],["Maçã","1"],["Ou, no lugar da aveia: iogurte natural","1 pote"]]},
   jantar:{g:"prot", resumo:d => porcao(SEMANA[d][1])+", 100 g de arroz e salada",
-    itens:[["Arroz ou batata-doce","2 colheres de servir (100 g)"],["Carne, frango ou 3 ovos","1 filé maior que a palma (150 g)"],["Salada ou legumes","à vontade"],["Azeite","1 colher de sobremesa"]]}
+    itens:[["Arroz ou batata-doce","1 colher grande e meia (100 g)"],["Carne, frango ou 3 ovos","1 filé maior que a palma (150 g)"],["Salada ou legumes","à vontade"],["Azeite","1 colher de sobremesa"]]}
 };
 const DIAS = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
 const ABAS = [["hoje","Hoje"],["compras","Compras"],["despensa","Em casa"],["cardapio","Cardápio"],["contas","Contas"],["progresso","Progresso"]];
@@ -270,7 +270,7 @@ const telas = {
     const hoje = new Date().getDay();
     return `<h1>Cardápio</h1><p class="sub">Cerca de 2.000 calorias por dia. Os pesos são da comida já pronta.</p>
     ${HORARIOS.map(([id,h,n]) => h2(n, REFEICOES[id].g, h.replace(":","h"))+`<div class="card">${REFEICOES[id].itens.map(([item,qtd]) => `<div class="row"><span class="txt">${item}</span><span class="qty">${qtd}</span></div>`).join("")}</div>`).join("")}
-    ${h2("Comendo fora, sem balança","extra")}<div class="card"><div class="row"><span class="txt">Metade do prato: salada e legumes</span></div><div class="row"><span class="txt">Arroz</span><span class="qty">3 colheres de servir no almoço, 2 no jantar</span></div><div class="row"><span class="txt">Carne moída ou picada</span><span class="qty">2 colheres de servir cheias</span></div><div class="row"><span class="txt">Frango desfiado</span><span class="qty">3 colheres de servir</span></div><div class="row"><span class="txt">Feijão</span><span class="qty">1 concha</span></div></div>
+    ${h2("Comendo fora: colher grande","extra")}<div class="card"><div class="row"><span class="txt">Metade do prato: salada e legumes</span></div><div class="row"><span class="txt">Arroz</span><span class="qty">2 cheias no almoço, 1 e meia no jantar</span></div><div class="row"><span class="txt">Carne moída ou picada</span><span class="qty">2 cheias</span></div><div class="row"><span class="txt">Frango desfiado</span><span class="qty">2 e meia</span></div><div class="row"><span class="txt">Feijão</span><span class="qty">1 concha</span></div></div>
     ${h2("Carne ou frango do dia","accent")}<div class="card">${[1,2,3,4,5,6,0].map(d => `<div class="row"><span class="txt"><b>${DIAS[d]}${d===hoje?" (hoje)":""}</b>Almoço: ${SEMANA[d][0]}<br>Jantar: ${SEMANA[d][1]}</span></div>`).join("")}</div>`;
   },
   contas(){
