@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Meu plano alimentar</title>
-<meta name="claude:search" content="App em português para organizar compras e refeições com frango, carne e ovo. Tem refeições com horário, meta de água, anotação de sono, lembretes para o calendário, despensa, lista de compras, cardápio e registro de peso e gastos. Segue o tema claro ou escuro do aparelho.">
+<meta name="claude:search" content="App em português para organizar compras e refeições com frango, carne e ovo. Tem refeições com horário, meta de água, anotação de sono, lembretes para o calendário, despensa, lista de compras, cardápio, contas do mês e registro de peso e cigarro. Segue o tema claro ou escuro do aparelho.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Figtree:wght@400;500;700&display=swap">
 <style>
 /* Layout: app de uma coluna, abas fixas embaixo; cada grupo de alimento tem sua cor */
@@ -59,7 +59,8 @@ input[type=text],input[type=date],input[type=time],select{font:16px var(--f-body
 .form input{flex:1 1 120px}
 .field{padding:12px 14px;border-bottom:1px solid var(--line)}
 .field:last-child{border-bottom:0}
-.field label{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
+.field .row{border:0;padding:0;min-height:44px}
+.field label:not(.row){display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
 .stat{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
 .stat strong{display:block;font:700 26px/1.2 var(--f-title);font-variant-numeric:tabular-nums}
@@ -71,8 +72,8 @@ input[type=text],input[type=date],input[type=time],select{font:16px var(--f-body
 .bar i{display:block;height:100%;background:var(--accent)}
 .note{color:var(--muted);font-size:14px;margin-top:12px}
 #aviso{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:14px}
-nav{display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{border:0;border-radius:0;background:none;color:var(--muted);min-height:62px;padding:0;font-size:13px;border-top:3px solid transparent}
+nav{display:grid;grid-template-columns:repeat(6,1fr);background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{border:0;border-radius:0;background:none;color:var(--muted);min-height:62px;padding:0;font-size:11.5px;min-width:0;border-top:3px solid transparent}
 nav button[aria-current=page]{color:var(--accent);border-top-color:var(--accent)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 [hidden]{display:none!important}
@@ -116,7 +117,7 @@ const PRATOS = {
 // domingo = 0
 const SEMANA = [["bife","sobra"],["grelhado","omelete"],["moida","desfiado"],["strogonoff","abobrinha"],["bife","salada"],["grelhado","escondidinho"],["assado","omelete"]];
 const DIAS = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
-const ABAS = [["hoje","Hoje"],["compras","Compras"],["despensa","Despensa"],["cardapio","Cardápio"],["progresso","Progresso"]];
+const ABAS = [["hoje","Hoje"],["compras","Compras"],["despensa","Despensa"],["cardapio","Cardápio"],["contas","Contas"],["progresso","Progresso"]];
 
 const HORARIOS = [["cafe","08:45","Café"],["manha","10:45","Lanche da manhã"],["almoco","12:45","Almoço"],["lanche","15:45","Lanche"],["jantar","18:30","Jantar"]];
 
@@ -142,7 +143,31 @@ const check = (id, cor, marcado, html, qtd="", acao="") =>
   `<label class="row" style="--c:var(--${cor})"><input type="checkbox" id="${esc(id)}" data-acao="${acao}" ${marcado?"checked":""} ${pronto?"":"disabled"}><span class="txt">${html}</span><span class="qty">${esc(qtd)}</span></label>`;
 const stat = (v, r) => `<div class="stat"><strong>${v}</strong><span>${r}</span></div>`;
 
-let sugestao = null, baixar = null;
+let sugestao = null, baixar = null, instalar = false, desktop = null;
+const nativo = window.Nativo || null;   // só existe no app Android
+const MARCOS = [7,14,30,60,90,180,365];
+function economia(){
+  const p = doc("perfil"), d = diasSemFumar();
+  return d !== null && p.preco && p.cigarros ? d*p.cigarros/20*p.preco : null;
+}
+const CONTAS_INICIAIS = [{id:"aluguel",nome:"Aluguel"},{id:"luz",nome:"Conta de luz"},{id:"cartao",nome:"Cartão de crédito"}];
+const contas = () => doc("contas").lista || CONTAS_INICIAIS;
+const mesDe = n => { const d = new Date(); return iso(new Date(d.getFullYear(), d.getMonth()+n, 1)).slice(0,7); };
+let mesContas = new Date().getDate() >= 25 ? 1 : 0;   // no fim do mês já mostra o próximo
+const lembretes = () => [...HORARIOS.map(([id,h,n]) => ({h, t:n})), ...horasAgua().map(h => ({h, t:"Beber 500 ml de água"})),
+  ...contas().filter(c => c.dia).map(c => ({h:"09:00", t:"Vence hoje: "+c.nome, d:c.dia, p:[mesDe(0),mesDe(1)].filter(m => doc("pagos-"+m).ids?.[c.id])}))];
+let agendado = "";
+function agendar(){
+  if(!nativo || !pronto) return;
+  const c = doc("config"), j = JSON.stringify({ligado:c.ligado !== false, tocar:c.tocar !== false, lista:lembretes()});
+  if(j !== agendado){ agendado = j; nativo.agendar(j); }
+}
+function sonoDoCelular(){
+  if(!nativo || !pronto || !nativo.podeLerUso() || (doc("sono").lista||[]).some(x => x.data === iso())) return;
+  const r = nativo.sono(); if(!r) return;
+  const {de, ate} = JSON.parse(r), h = ((min(ate) - min(de) + 1440) % 1440) / 60;
+  sugestao = null; salvar("sono", {lista:[...(doc("sono").lista||[]), {data:iso(), de, ate, h}].slice(-60)});
+}
 const min = h => Number(h.slice(0,2))*60 + Number(h.slice(3,5));
 const hhmm = m => String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
 const horas = h => Math.floor(h)+"h"+(Math.round(h%1*60) ? String(Math.round(h%1*60)).padStart(2,"0") : "");
@@ -178,6 +203,7 @@ function diasSemFumar(){
   return d ? Math.max(0, Math.round((new Date(iso()) - new Date(d)) / 864e5)) : null;
 }
 
+const campo = (id, rotulo, tipo, valor) => `<div class="field"><label for="${id}">${rotulo}</label><input type="${tipo==="date"?"date":"text"}" ${tipo==="number"?'inputmode="decimal"':""} id="${id}" data-perfil="${id}" value="${esc(valor ?? "")}" ${tipo==="date"?`max="${iso()}"`:""} ${pronto?"":"disabled"}></div>`;
 const telas = {
   hoje(){
     const agora = new Date(), dia = doc("dia-"+iso()), feitos = dia.feitos || {}, agua = dia.agua || 0;
@@ -194,8 +220,11 @@ const telas = {
     ${h2("Movimento","extra")}<div class="card">${check("caminhada","extra",dia.caminhou,"Caminhada de 20 minutos","","caminhada")}</div>
     ${h2("Sono","fruta", noite ? noite.de+" às "+noite.ate : "")}<div class="card">${sugestao ? `<div class="field">Você ficou fora do app das ${sugestao.de} às ${sugestao.ate}. Se foi seu sono, confira e salve.</div>` : ""}
     <form data-form="sono"><div class="field"><label for="sono-de">Larguei o celular às</label><input type="time" id="sono-de" value="${sugestao?.de || ""}" required></div><div class="field"><label for="sono-ate">Voltei a usar às</label><input type="time" id="sono-ate" value="${sugestao?.ate || ""}" required></div><div class="form"><button class="primary">Salvar sono</button></div></form></div>
-    ${h2("Lembretes","carb")}<div class="card"><div class="field"><label>Água, 500 ml por vez</label>${horasAgua().join(" · ")}</div><div class="field"><label>Refeições</label>${HORARIOS.map(x => x[1]).join(" · ")}</div>${baixar ? `<div class="form"><button class="primary" data-acao="lembretes">Baixar lembretes pro calendário</button></div>` : ""}</div>
-    <p class="note" id="recado">${baixar ? "Abra o arquivo baixado e adicione os eventos ao calendário. Se o celular não aceitar, crie alarmes no relógio nesses horários." : "Crie alarmes no relógio do celular nesses horários."}</p>`;
+    ${h2("Lembretes","carb")}<div class="card"><div class="field"><label>Água, 500 ml por vez</label>${horasAgua().join(" · ")}</div><div class="field"><label>Refeições</label>${HORARIOS.map(x => x[1]).join(" · ")}</div>
+    ${nativo ? check("cfg-ligado","carb",doc("config").ligado !== false,"Avisar na hora de comer e beber","","config") + check("cfg-tocar","carb",doc("config").tocar !== false,"Tocar como despertador até eu desligar","","config") + `<div class="form"><button data-acao="testar">Testar o toque agora</button></div>` + (nativo.podeLerUso() ? "" : `<div class="field"><label>Para o sono ser calculado sozinho, libere o acesso ao uso do celular.</label><button class="primary" data-acao="permitir-uso">Liberar acesso</button></div>`)
+      : baixar ? `<div class="form"><button class="primary" data-acao="lembretes">Baixar lembretes pro calendário</button></div>` : ""}</div>
+    <p class="note" id="recado">${nativo ? "Os avisos tocam mesmo com o app fechado." : "Os avisos automáticos só existem no app Android. Aqui, use o calendário ou o despertador do celular."}</p>
+    ${instalar ? `<p style="margin-top:12px"><button data-acao="instalar">Instalar no computador</button></p>` : ""}`;
   },
   compras(){
     const marc = doc("compras-"+periodo).marcados || {}, meus = (doc("meus").itens || []).filter(i => i.periodo === periodo);
@@ -223,18 +252,30 @@ const telas = {
     ${[1,2,3,4,5,6,0].map(d => h2(DIAS[d], d===hoje?"accent":"line", d===hoje?"hoje":"")+`<div class="card">${prato("Almoço",SEMANA[d][0])}${prato("Jantar",SEMANA[d][1])}</div>`).join("")}
     <p class="note">Pra semana corrida: no domingo, cozinhe o feijão, desfie o frango e refogue a carne moída. Guarde em potes.</p>`;
   },
+  contas(){
+    const mes = mesDe(mesContas), pagos = doc("pagos-"+mes).ids || {}, l = contas();
+    const soma = x => x.reduce((t,c) => t+(c.valor||0), 0), pago = soma(l.filter(c => pagos[c.id]));
+    const p = doc("perfil"), doMes = (doc("gastos").lista || []).filter(g => g.data.startsWith(iso().slice(0,7))), total = doMes.reduce((t,g) => t+g.valor, 0);
+    const nome = new Date(mes+"-02T12:00").toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
+    return `<h1>Contas</h1><p class="sub">Toque na caixinha quando pagar.</p>
+    <div class="seg"><button data-acao="mes" data-v="0" aria-pressed="${mesContas===0}">Este mês</button><button data-acao="mes" data-v="1" aria-pressed="${mesContas===1}">Próximo mês</button></div>
+    <div class="stats">${stat(reais(soma(l)-pago), "falta pagar")}${stat(reais(pago), "já pago")}</div>
+    ${h2(nome.charAt(0).toUpperCase()+nome.slice(1),"extra")}<div class="card">${l.map(c => `<div class="field"><div style="display:flex;align-items:center">${check("pg-"+c.id,"extra",pagos[c.id],esc(c.nome),"","pago").replace('class="row"','class="row" data-conta')}<button class="link" data-acao="apagar-conta" data-v="${esc(c.id)}">apagar</button></div><div class="form" style="padding:8px 0 0"><input type="text" inputmode="decimal" id="cv-${esc(c.id)}" data-conta="valor" placeholder="Valor (R$)" aria-label="Valor de ${esc(c.nome)}" value="${esc(c.valor ?? "")}"><input type="text" inputmode="numeric" id="cd-${esc(c.id)}" data-conta="dia" placeholder="Vence dia" aria-label="Dia do vencimento de ${esc(c.nome)}" value="${esc(c.dia ?? "")}"></div></div>`).join("")}</div>
+    ${h2("Outra conta ou cartão","accent")}<div class="card"><form class="form" data-form="conta"><input type="text" id="conta-nome" placeholder="Ex.: internet, outro cartão" aria-label="Nome da conta" maxlength="40" required><button class="primary">Adicionar</button></form></div>
+    ${h2("Dinheiro deste mês","carb", p.orcamento ? "sobram "+reais(p.orcamento-total) : "gasto "+reais(total))}<div class="card">${campo("orcamento","Quanto quer gastar no mês (R$)","number",p.orcamento)}<form class="form" data-form="gasto"><input type="text" inputmode="decimal" id="gasto-valor" placeholder="Valor (R$)" aria-label="Valor do gasto" required><input type="text" id="gasto-desc" placeholder="Com o quê?" aria-label="Descrição do gasto" maxlength="60"><button class="primary">Anotar gasto</button></form>${doMes.slice(-10).reverse().map(g => `<div class="row"><span class="txt">${esc(g.desc || "Gasto")}<br><span class="qty">${br(g.data)}</span></span><span class="qty">${reais(g.valor)}</span><button class="link" data-acao="apagar-gasto" data-v="${esc(g.id)}">apagar</button></div>`).join("")}</div>`;
+  },
   progresso(){
-    const p = doc("perfil"), pesos = doc("peso").lista || [], gastos = doc("gastos").lista || [];
-    const mes = iso().slice(0,7), doMes = gastos.filter(g => g.data.startsWith(mes)), total = doMes.reduce((s,g) => s+g.valor, 0);
+    const p = doc("perfil"), pesos = doc("peso").lista || [];
     const dif = pesos.length > 1 ? pesos.at(-1).kg - pesos[0].kg : null;
-    const fumo = diasSemFumar(), poupado = fumo !== null && p.porDia ? fumo*p.porDia : null;
-    const campo = (id, rotulo, tipo, valor) => `<div class="field"><label for="${id}">${rotulo}</label><input type="${tipo==="date"?"date":"text"}" ${tipo==="number"?'inputmode="decimal"':""} id="${id}" data-perfil="${id}" value="${esc(valor ?? "")}" ${tipo==="date"?`max="${iso()}"`:""} ${pronto?"":"disabled"}></div>`;
+    const fumo = diasSemFumar(), poupado = economia(), marco = MARCOS.find(m => m > (fumo||0)) || (fumo||0)+365;
     return `<h1>Progresso</h1><p class="sub">Pese uma vez por semana, de manhã.</p>
-    <div class="stats">${stat(pesoAtual() ? pesoAtual().toLocaleString("pt-BR")+" kg" : "–", pesos.length ? "peso atual" : "peso estimado, anote o real")}${stat(dif === null ? "–" : (dif>0?"+":"")+dif.toLocaleString("pt-BR",{maximumFractionDigits:1})+" kg","desde o primeiro registro")}${stat(fumo ?? "–","dias sem fumar")}${stat(poupado === null ? "–" : reais(poupado),"que não virou cigarro")}</div>
+    ${h2("Sem cigarro","verde", fumo === null ? "" : "meta: "+marco+" dias")}
+    <div class="stats" style="margin-top:0">${stat(fumo ?? "–", "dias sem fumar")}${stat(poupado === null ? "–" : reais(poupado), poupado === null ? "preencha preço e quantidade" : "economizados"+(p.marca?" sem "+esc(p.marca):""))}</div>
+    <div class="bar" role="img" aria-label="${fumo||0} de ${marco} dias"><i style="width:${Math.min(100,(fumo||0)/marco*100)}%;background:var(--verde)"></i></div>
+    <div class="card" style="margin-top:10px">${campo("parou","Dia do último cigarro","date",p.parou)}${campo("marca","Marca que você fumava","text",p.marca)}${campo("preco","Preço do maço (R$)","number",p.preco)}${campo("cigarros","Quantos cigarros por dia","number",p.cigarros)}</div>
+    <div class="stats">${stat(pesoAtual() ? pesoAtual().toLocaleString("pt-BR")+" kg" : "–", pesos.length ? "peso atual" : "peso estimado, anote o real")}${stat(dif === null ? "–" : (dif>0?"+":"")+dif.toLocaleString("pt-BR",{maximumFractionDigits:1})+" kg","desde o primeiro registro")}</div>
     ${h2("Peso","prot")}<div class="card"><form class="form" data-form="peso"><input type="text" inputmode="decimal" id="novo-peso" placeholder="Peso de hoje (kg)" aria-label="Peso de hoje em quilos" required><button class="primary">Anotar</button></form>${pesos.slice(-8).reverse().map(x => `<div class="row"><span class="txt">${br(x.data)}</span><span class="qty">${x.kg.toLocaleString("pt-BR")} kg</span><button class="link" data-acao="apagar-peso" data-v="${x.data}">apagar</button></div>`).join("")}</div>
     ${(() => { const l = (doc("sono").lista || []).slice(-7); return h2("Sono","fruta", l.length ? "média "+horas(l.reduce((t,x) => t+x.h,0)/l.length) : "")+`<div class="card">${l.length ? [...l].reverse().map(x => `<div class="row"><span class="txt">${br(x.data)}<br><span class="qty">${x.de} às ${x.ate}</span></span><span class="qty">${horas(x.h)}</span></div>`).join("") : `<div class="row"><span class="qty">Anote o sono na aba Hoje.</span></div>`}</div>`; })()}
-    ${h2("Dinheiro deste mês","carb", p.orcamento ? "sobram "+reais(p.orcamento-total) : "gasto "+reais(total))}<div class="card">${campo("orcamento","Quanto quer gastar no mês (R$)","number",p.orcamento)}<form class="form" data-form="gasto"><input type="text" inputmode="decimal" id="gasto-valor" placeholder="Valor (R$)" aria-label="Valor do gasto" required><input type="text" id="gasto-desc" placeholder="Com o quê?" aria-label="Descrição do gasto" maxlength="60"><button class="primary">Anotar gasto</button></form>${doMes.slice(-10).reverse().map(g => `<div class="row"><span class="txt">${esc(g.desc || "Gasto")}<br><span class="qty">${br(g.data)}</span></span><span class="qty">${reais(g.valor)}</span><button class="link" data-acao="apagar-gasto" data-v="${esc(g.id)}">apagar</button></div>`).join("")}</div>
-    ${h2("Sem cigarro","verde")}<div class="card">${campo("parou","Dia em que parou de fumar","date",p.parou)}${campo("porDia","Quanto gastava por dia (R$)","number",p.porDia)}</div>
     <p class="note">Antes de treino pesado, faça um check-up de pressão, glicose e colesterol. O cardápio é um ponto de partida (cerca de 2.000 a 2.200 kcal) e não substitui nutricionista.</p>`;
   }
 };
@@ -244,9 +285,10 @@ function desenhar(){
   const digitado = [...$("#tela").querySelectorAll("form input, form select")].map(i => [i.id, i.value]);
   const abertos = [...$("#tela").querySelectorAll("details[open]")].map(d => d.id);
   $("#tela").innerHTML = telas[aba]();
-  digitado.forEach(([id,v]) => { const e = document.getElementById(id); if(e && v) e.value = v; });
+  digitado.forEach(([id,v]) => { const e = document.getElementById(id); if(e && v && !e.dataset.conta) e.value = v; });
   abertos.forEach(id => { const e = document.getElementById(id); if(e) e.open = true; });
   if(foco) document.getElementById(foco)?.focus({preventScroll:true});
+  agendar();
   $("#nav").innerHTML = ABAS.map(([id,n]) => `<button data-aba="${id}" id="aba-${id}" ${id===aba?'aria-current="page"':""}>${n}</button>`).join("");
 }
 
@@ -258,6 +300,11 @@ document.addEventListener("click", e => {
   e.preventDefault();
   const dia = "dia-"+iso();
   if(acao === "lembretes") baixar.save({filename:"lembretes.ics", data:calendario()}).catch(err => { if(err?.code !== "declined") $("#recado").textContent = "Não consegui baixar aqui. Crie alarmes no relógio nesses horários."; });
+  if(acao === "mes"){ mesContas = Number(v); desenhar(); }
+  if(acao === "apagar-conta") salvar("contas", {lista: contas().filter(c => c.id !== v)});
+  if(acao === "testar") nativo.testar(doc("config").tocar !== false);
+  if(acao === "permitir-uso") nativo.pedirUso();
+  if(acao === "instalar") desktop.install.request().catch(() => {});
   if(acao === "periodo"){ periodo = v; desenhar(); }
   if(acao === "agua") salvar(dia, {agua: Math.max(0, (doc(dia).agua||0) + Number(v))});
   if(acao === "limpar") salvar("compras-"+periodo, {marcados:{}});
@@ -274,9 +321,15 @@ document.addEventListener("click", e => {
 
 document.addEventListener("change", e => {
   const el = e.target, {acao, perfil} = el.dataset, dia = "dia-"+iso();
-  if(perfil) salvar("perfil", {[perfil]: perfil === "parou" ? el.value : num(el.value)});
+  if(perfil) salvar("perfil", {[perfil]: ["parou","marca"].includes(perfil) ? el.value.trim() : num(el.value)});
   if(acao === "compra") salvar("compras-"+periodo, {marcados:{...doc("compras-"+periodo).marcados, [el.id.slice(2)]: el.checked}});
   if(acao === "refeicao") salvar(dia, {feitos:{...doc(dia).feitos, [el.id.slice(3)]: el.checked}});
+  if(acao === "pago") salvar("pagos-"+mesDe(mesContas), {ids:{...doc("pagos-"+mesDe(mesContas)).ids, [el.id.slice(3)]: el.checked}});
+  if(el.dataset.conta){
+    const campo = el.dataset.conta, n = num(el.value), v = campo === "dia" ? (n >= 1 && n <= 31 ? Math.floor(n) : null) : n;
+    salvar("contas", {lista: contas().map(c => c.id === el.id.slice(3) ? {...c, [campo]: v} : c)});
+  }
+  if(acao === "config") salvar("config", {[el.id.slice(4)]: el.checked});
   if(acao === "caminhada") salvar(dia, {caminhou: el.checked});
 });
 
@@ -302,6 +355,11 @@ document.addEventListener("submit", e => {
     sugestao = null; limpar("sono-de","sono-ate");
     salvar("sono", {lista:[...(doc("sono").lista||[]).filter(x => x.data !== iso()), {data:iso(), de, ate, h}].slice(-60)});
   }
+  if(f === "conta"){
+    const nome = val("conta-nome"); if(!nome) return;
+    limpar("conta-nome");
+    salvar("contas", {lista:[...contas(), {id:"c"+Date.now(), nome}]});
+  }
   if(f === "peso"){
     const kg = num(val("novo-peso")); if(!kg) return;
     limpar("novo-peso");
@@ -318,14 +376,16 @@ document.addEventListener("submit", e => {
 function avisar(t){ const a = $("#aviso"); a.textContent = t; a.hidden = !t; }
 
 function usarAparelho(){
+  const semente = window.SEMENTE || {};
   const CHAVE = "plano-alimentar";
-  try{ dados = JSON.parse(localStorage.getItem(CHAVE)) || {}; }catch{ dados = {}; }
+  try{ dados = JSON.parse(localStorage.getItem(CHAVE)) || semente; }catch{ dados = semente; }
   gravar = () => { try{ localStorage.setItem(CHAVE, JSON.stringify(dados)); }catch{ avisar("Não consegui salvar neste aparelho."); } };
-  pronto = true; avisar("Seus dados ficam salvos só neste aparelho."); checarSono(); marcarVisto(true); desenhar();
+  pronto = true; avisar(nativo ? "" : "Seus dados ficam salvos só neste aparelho."); checarSono(); marcarVisto(true); desenhar(); sonoDoCelular();
 }
 
 async function iniciar(){
   desenhar();
+  window.claude?.use?.("desktop").then(async d => { desktop = d; instalar = await d?.install?.state() === "available"; if(instalar) desenhar(); }).catch(() => {});
   window.claude?.use?.("downloads").then(d => { baixar = d; desenhar(); }, () => {});
   if(!window.claude?.use) return usarAparelho();
   const demora = setTimeout(() => avisar("Está demorando pra carregar. Confira a internet e abra de novo."), 10000);
@@ -362,7 +422,7 @@ async function iniciar(){
 // atualiza o dia se o app ficou aberto
 document.addEventListener("visibilitychange", () => {
   if(document.hidden) return marcarVisto(true);
-  if(pronto){ checarSono(); marcarVisto(true); }
+  if(pronto){ checarSono(); marcarVisto(true); sonoDoCelular(); }
   desenhar();
 });
 setInterval(() => { if(!document.hidden && !document.activeElement?.matches("input,select")) desenhar(); }, 60000);
