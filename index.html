@@ -7,7 +7,7 @@
 <meta name="claude:search" content="App em português para organizar compras e refeições com frango, carne e ovo. Tem refeições com horário, meta de água, anotação de sono, lembretes para o calendário, despensa, lista de compras, cardápio, contas do mês e registro de peso e cigarro. Segue o tema claro ou escuro do aparelho.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Figtree:wght@400;500;700&display=swap">
 <style>
-/* Layout: app de uma coluna, abas fixas embaixo; cada grupo de alimento tem sua cor */
+/* Layout: app de uma coluna, abas fixas no topo (o visualizador do app no celular corta o rodapé); cada grupo de alimento tem sua cor */
 :root{
   color-scheme:light;
   --bg:#f2f4f1; --surface:#fff; --ink:#18221d; --muted:#5b6a61; --line:#dfe5df; --accent:#1d6b4a; --on-accent:#fff;
@@ -28,7 +28,7 @@
 html,body{height:100%}
 body{height:100dvh}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 var(--f-body);display:flex;flex-direction:column}
-main{flex:1;overflow-y:auto;padding:calc(env(safe-area-inset-top) + 18px) 16px 24px}
+main{flex:1;min-height:0;overflow-y:auto;padding:18px 16px calc(env(safe-area-inset-bottom) + 130px)}
 .wrap{max-width:520px;margin:0 auto}
 h1{font:700 30px/1.1 var(--f-title)}
 .sub{color:var(--muted);margin-top:4px;font-size:15px}
@@ -92,16 +92,16 @@ input[type=text],input[type=date],input[type=time],select{font:16px var(--f-body
 .bar i{display:block;height:100%;background:var(--accent)}
 .note{color:var(--muted);font-size:14px;margin-top:12px}
 #aviso{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:14px}
-nav{display:grid;grid-template-columns:repeat(6,1fr);background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{border:0;border-radius:0;background:none;color:var(--muted);min-height:62px;padding:0;font-size:11.5px;min-width:0;border-top:3px solid transparent}
-nav button[aria-current=page]{color:var(--accent);border-top-color:var(--accent)}
+nav{display:grid;grid-template-columns:repeat(6,1fr);background:var(--surface);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+nav button{border:0;border-radius:0;background:none;color:var(--muted);min-height:56px;padding:0;font-size:11.5px;min-width:0;border-bottom:3px solid transparent}
+nav button[aria-current=page]{color:var(--accent);border-bottom-color:var(--accent)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<main id="main"><div class="wrap"><p id="aviso">Carregando seus dados…</p><div id="tela"></div></div></main>
 <nav id="nav"></nav>
+<main id="main"><div class="wrap"><p id="aviso">Carregando seus dados…</p><div id="tela"></div></div></main>
 <script>
 "use strict";
 const GRUPOS = {prot:"Proteínas",carb:"Carboidratos",verde:"Legumes e frutas",merc:"Mercearia e bebidas",hig:"Higiene",limp:"Limpeza da casa",extra:"Outros"};
