@@ -177,7 +177,7 @@ const REFEICOES = {
     itens:[["Arroz ou batata-doce","1 colher grande e meia (100 g)"],["Omelete (no domingo, o que sobrou)","3 ovos"],["Salada ou legumes","à vontade"],["Azeite","1 colher de sobremesa"]]}
 };
 const DIAS = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
-const ABAS = [["hoje","Hoje"],["compras","Compras"],["despensa","Em casa"],["cardapio","Cardápio"],["contas","Contas"],["progresso","Progresso"]];
+const ABAS = [["hoje","Hoje"],["compras","Compras"],["despensa","Despensa"],["cardapio","Cardápio"],["contas","Contas"],["progresso","Progresso"]];
 
 const HORARIOS = [["cafe","08:45","Café da manhã"],["almoco","12:45","Almoço"],["lanche","16:00","Lanche"],["jantar","18:00","Jantar"]];
 
@@ -364,7 +364,7 @@ const telas = {
   compras(){
     const todos = listaCompras(), itens = todos.filter(i => !i.fora), fora = todos.filter(i => i.fora);
     const botao = (acao, id, texto, classe="") => `<button class="${classe}" data-acao="${acao}" data-v="${esc(id)}">${texto}</button>`;
-    return `<h1>Compras</h1><p class="sub">Comprou? Marque a caixinha e vai pra <b>Em casa</b>. Não vai comprar? Toque em <b>Tirar</b>. No <b>R$</b>, ponha quanto custa a quantidade toda.</p>
+    return `<h1>Compras</h1><p class="sub">Comprou? Marque a caixinha e vai pra <b>Despensa</b>. Não vai comprar? Toque em <b>Tirar</b>. No <b>R$</b>, ponha quanto custa a quantidade toda.</p>
     <div class="stats" id="total-compras">${resumoPrecos()}</div>
     ${ultimo ? `<div class="card" style="margin-top:14px"><div class="row"><span class="txt">Comprado: ${esc(ultimo.nome)}</span>${botao("desfazer","","Desfazer")}</div></div>` : ""}
     ${Object.entries(GRUPOS).map(([g,nome]) => { const l = itens.filter(i => grupoDe(i.g) === g); return l.length ? h2(nome,g,g==="verde"?"pra 1 semana":"")+`<div class="card">${l.map(i => `<div class="compra">${check("c-"+i.id, g, false, esc(i.nome)+(i.qtd?`<br><span class="qty">${esc(i.qtd)}</span>`:""), "", "compra").replace('<span class="qty"></span></label>','</label>')}<input type="text" inputmode="decimal" class="preco" id="pr-${esc(i.id)}" data-preco="${esc(i.id)}" value="${i.preco ? i.preco.toLocaleString("pt-BR") : ""}" placeholder="R$" aria-label="Preço de ${esc(i.nome)}" ${pronto?"":"disabled"}>${botao("tirar",i.id,"Tirar","link")}</div>`).join("")}</div>` : ""; }).join("")}
@@ -374,7 +374,7 @@ const telas = {
   despensa(){
     const itens = doc("despensa").itens || [];
     const grupo = (tipo,nome,cor) => { const l = itens.filter(i => i.tipo === tipo); return l.length ? h2(nome,cor)+`<div class="card">${l.map(i => `<div class="row"><span class="txt">${esc(i.nome)}${i.qtd?`<br><span class="qty">${esc(i.qtd)}</span>`:""}</span>${confirmando === i.id ? `<button class="primary" data-acao="confirmar-acabou" data-v="${esc(i.id)}">Sim, acabou</button><button data-acao="cancelar-acabou">Não</button>` : `<button data-acao="acabou" data-v="${esc(i.id)}">Acabou</button>`}</div>`).join("")}</div>` : ""; };
-    return `<h1>O que tem em casa</h1><p class="sub">Acabou alguma coisa? Toque em <b>Acabou</b>, confirme, e ela vai pra lista de compras.</p>
+    return `<h1>Despensa</h1><p class="sub">Acabou alguma coisa? Toque em <b>Acabou</b>, confirme, e ela vai pra lista de compras.</p>
     ${grupo("comida","Comida","fib")}${grupo("limpeza","Limpeza e casa","extra")}
     ${h2("Tem mais alguma coisa?","accent")}<div class="card"><form class="form" data-form="despensa"><input type="text" id="desp-nome" placeholder="Escreva aqui" aria-label="Nome do item" maxlength="60" required><button class="primary">Anotar</button></form></div>`;
   },
