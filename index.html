@@ -299,7 +299,7 @@ const telas = {
     const fumo = diasSemFumar(), poupado = economia(), seco = diasDesde(p.bebeu);
     const proximo = d => MARCOS.find(m => m > (d||0)) || (d||0)+365, marco = proximo(fumo);
     const barra = (d, texto, extra="") => `<div class="row"><span class="txt"><b style="--c:var(--verde)">${texto}</b>${extra}<span class="bar" style="display:block;margin-top:8px" role="img" aria-label="${d||0} de ${proximo(d)} dias"><i style="width:${Math.min(100,(d||0)/proximo(d)*100)}%;background:var(--verde)"></i></span></span></div>`;
-    const vazio = t => `<div class="row"><span class="qty">${t}</span></div>`;
+    const vazio = t => `<div class="row"><span class="txt" style="color:var(--muted)">${t}</span></div>`;
     return `<h1>Progresso</h1><p class="sub">Sua saúde e o que você está cortando.</p>
     <div class="stats">${stat(pesoAtual() ? kg(pesoAtual())+" kg" : "–", pesos.length ? "peso"+(dif === null ? " atual" : ", "+sinal(dif)) : "peso estimado")}${stat(andou+" de 3", "caminhadas na semana")}${stat(fumo ?? "–", "dias sem fumar")}${stat(seco ?? "–", "dias sem beber")}</div>
 
