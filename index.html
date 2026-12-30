@@ -88,6 +88,7 @@ input[type=text],input[type=date],input[type=time],select{font:16px var(--f-body
 .graf circle{fill:var(--prot);stroke:var(--card,var(--bg));stroke-width:2}
 .topo{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .eu{width:76px;height:76px;object-fit:cover;border-radius:22px;border:3px solid var(--accent)}
+#extra-texto{flex-basis:100%}
 .bar{height:8px;background:var(--line);border-radius:99px;margin-top:14px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent)}
 .note{color:var(--muted);font-size:14px;margin-top:12px}
@@ -300,6 +301,12 @@ function contador(c){
     : `<details id="d-bebi"><summary style="--c:var(--verde)">Bebi (anotar o dia)</summary><form class="form" data-form="bebi"><input type="date" id="bebi-data" value="${iso()}" max="${iso()}" aria-label="Dia"><input type="text" id="bebi-oque" placeholder="O que bebeu (opcional)" aria-label="O que bebeu"><button class="primary">Anotar</button></form></details>`}<div class="row"><b class="txt">Histórico</b></div>${lista}</div>`;
 }
 
+// o que foi comido fora dos horários; fica guardado no dia escolhido
+function foraDeHora(){
+  const linhas = [0,-1].flatMap(n => { const data = iso(diaRel(n)); return [...(doc("dia-"+data).extras || [])].reverse().map(x => `<div class="row"><span class="txt">${esc(x.texto)}<br><span class="qty">${n ? "ontem, " : ""}${esc(x.hora)}</span></span><button class="link" data-acao="apagar-extra" data-v="${data}|${x.id}">apagar</button></div>`); });
+  return `<div class="card"><form class="form" data-form="extra"><b style="flex-basis:100%">Comi fora de hora</b><input type="text" id="extra-texto" placeholder="O que você comeu" aria-label="O que você comeu" required><input type="time" id="extra-hora" aria-label="Que horas" value="${hhmm(new Date().getHours()*60+new Date().getMinutes())}"><select id="extra-dia" aria-label="Que dia"><option value="0">Hoje</option><option value="-1">Ontem</option></select><button class="primary">Anotar</button></form>${linhas.join("")}</div>`;
+}
+
 const telas = {
   hoje(){
     const agora = new Date(), dia = doc("dia-"+iso()), feitos = dia.feitos || {}, agua = dia.agua || 0;
@@ -312,6 +319,7 @@ const telas = {
     <div class="seg"><button class="primary" data-acao="agua" data-v="500">+ 500 ml de água</button><button data-acao="agua" data-v="-500" style="flex:0 0 auto">Desfazer</button></div>
     ${agua < devia ? `<p class="note">A esta hora o ideal era ter bebido ${litros(devia)}.</p>` : ""}
     ${h2("Refeições","accent","das 8h45 às 18h")}<div class="card">${HORARIOS.map(([id,h,n]) => check("ref"+id, REFEICOES[id].g, feitos[id], `<b>${h} · ${n}</b>${REFEICOES[id].resumo(agora.getDay())}`, "", "refeicao")).join("")}</div>
+    ${foraDeHora()}
     ${h2("Movimento","extra")}<div class="card">${check("caminhada","extra",dia.caminhou,"Caminhada de 20 minutos","","caminhada")}</div>
     ${h2("Sono","fruta", noite ? noite.de+" às "+noite.ate : "")}<div class="card">${sugestao ? `<div class="field">Você ficou fora do app das ${sugestao.de} às ${sugestao.ate}. Se foi seu sono, confira e salve.</div>` : ""}
     ${formSono()}</div>
@@ -415,6 +423,7 @@ document.addEventListener("click", e => {
   if(acao === "cancelar-acabou"){ confirmando = null; desenhar(); }
   if(acao === "andar") salvar("dia-"+v, {caminhou: !doc("dia-"+v).caminhou});
   if(acao === "apagar-vez"){ const [c, data] = v.split("|"); salvar("perfil", {[c]: registros(c).filter(r => r.data !== data)}); }
+  if(acao === "apagar-extra"){ const [data, id] = v.split("|"); salvar("dia-"+data, {extras: (doc("dia-"+data).extras || []).filter(x => x.id !== id)}); }
   if(acao === "apagar-peso") salvar("peso", {lista: doc("peso").lista.filter(i => i.data !== v)});
   if(acao === "apagar-gasto") salvar("gastos", {lista: doc("gastos").lista.filter(i => i.id !== v)});
 });
@@ -467,6 +476,13 @@ document.addEventListener("submit", e => {
     const oque = f === "bebi" ? val("bebi-oque") : "";
     limpar(...(f === "bebi" ? ["bebi-data","bebi-oque"] : ["fumei-data"]));
     salvar("perfil", {[f]: [...registros(f).filter(r => r.data !== data), {data, ...(oque && {oque})}].sort((a,b) => a.data.localeCompare(b.data))});
+  }
+  if(f === "extra"){
+    const texto = val("extra-texto"); if(!texto) return;
+    const data = iso(diaRel(Number(val("extra-dia")))), hora = val("extra-hora");
+    document.activeElement?.blur();
+    limpar("extra-texto"); document.getElementById("extra-hora").value = document.getElementById("extra-hora").defaultValue; document.getElementById("extra-dia").value = "0";
+    salvar("dia-"+data, {extras:[...(doc("dia-"+data).extras || []), {id:"e"+Date.now(), hora, texto}]});
   }
   if(f === "peso"){
     const kg = num(val("novo-peso")); if(!kg) return;
