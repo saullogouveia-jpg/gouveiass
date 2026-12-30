@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Meu plano alimentar</title>
-<meta name="claude:search" content="App em português para organizar compras e refeições com frango, carne e ovo. Tem as refeições do dia, despensa de casa, lista de compras por grupo de alimento, cardápio da semana e registro de peso, gastos e dias sem fumar. Segue o tema claro ou escuro do aparelho.">
+<meta name="claude:search" content="App em português para organizar compras e refeições com frango, carne e ovo. Tem refeições com horário, meta de água, anotação de sono, lembretes para o calendário, despensa, lista de compras, cardápio e registro de peso e gastos. Segue o tema claro ou escuro do aparelho.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Figtree:wght@400;500;700&display=swap">
 <style>
 /* Layout: app de uma coluna, abas fixas embaixo; cada grupo de alimento tem sua cor */
@@ -54,7 +54,7 @@ details p{padding:0 14px 14px 19px;color:var(--muted);font-size:15px}
 button{font:700 16px var(--f-body);min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 button.link{border:0;background:none;color:var(--muted);min-height:44px;padding:0 8px;font-weight:500}
-input[type=text],input[type=date],select{font:16px var(--f-body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;min-height:48px;padding:0 12px;width:100%;min-width:0}
+input[type=text],input[type=date],input[type=time],select{font:16px var(--f-body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;min-height:48px;padding:0 12px;width:100%;min-width:0}
 .form{display:flex;gap:8px;padding:12px 14px;flex-wrap:wrap}
 .form input{flex:1 1 120px}
 .field{padding:12px 14px;border-bottom:1px solid var(--line)}
@@ -92,13 +92,14 @@ const COMPRAS = {
     ["azeite","extra","Azeite","500 ml"],["cafe","extra","Café",""],["temperos","extra","Alho, cebola e temperos",""]
   ],
   semana:[
-    ["banana","fruta","Banana","12"],["maca","fruta","Maçã","6"],["mamao","fruta","Mamão","1"],
+    ["banana","fruta","Banana","14"],["maca","fruta","Maçã","6"],["mamao","fruta","Mamão","1"],
     ["alface","verde","Alface","1 pé"],["couve","verde","Couve","1 maço"],["tomate","verde","Tomate","1 kg"],["cenoura","verde","Cenoura","1 kg"],["abobrinha","verde","Abobrinha","3"],["brocolis","verde","Brócolis","1"],
     ["raiz","carb","Batata-doce e mandioca","1,5 kg"],["iogurte","prot","Iogurte natural","8 potes"]
   ]
 };
 const PRATOS = {
   cafe:["carb","Ovos, pão integral e fruta","2 ovos mexidos ou cozidos, 2 fatias de pão, 1 fruta e café sem açúcar. No fim de semana dá pra trocar por panqueca: 2 ovos, 1 banana amassada e 2 colheres de aveia."],
+  manha:["fruta","Uma fruta","Banana, maçã ou uma fatia de mamão."],
   lanche:["fruta","Iogurte, aveia e fruta","1 pote de iogurte natural, 2 colheres de aveia e 1 fruta picada."],
   grelhado:["prot","Frango grelhado, arroz, feijão e salada","150 g de frango temperado com alho e sal, 4 colheres de arroz, 1 concha de feijão e salada à vontade."],
   moida:["prot","Carne moída, arroz, feijão e cenoura","Refogue cebola e alho, doure a carne e junte a cenoura ralada no final."],
@@ -116,6 +117,8 @@ const PRATOS = {
 const SEMANA = [["bife","sobra"],["grelhado","omelete"],["moida","desfiado"],["strogonoff","abobrinha"],["bife","salada"],["grelhado","escondidinho"],["assado","omelete"]];
 const DIAS = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
 const ABAS = [["hoje","Hoje"],["compras","Compras"],["despensa","Despensa"],["cardapio","Cardápio"],["progresso","Progresso"]];
+
+const HORARIOS = [["cafe","08:45","Café"],["manha","10:45","Lanche da manhã"],["almoco","12:45","Almoço"],["lanche","15:45","Lanche"],["jantar","18:30","Jantar"]];
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -139,6 +142,37 @@ const check = (id, cor, marcado, html, qtd="", acao="") =>
   `<label class="row" style="--c:var(--${cor})"><input type="checkbox" id="${esc(id)}" data-acao="${acao}" ${marcado?"checked":""} ${pronto?"":"disabled"}><span class="txt">${html}</span><span class="qty">${esc(qtd)}</span></label>`;
 const stat = (v, r) => `<div class="stat"><strong>${v}</strong><span>${r}</span></div>`;
 
+let sugestao = null, baixar = null;
+const min = h => Number(h.slice(0,2))*60 + Number(h.slice(3,5));
+const hhmm = m => String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+const horas = h => Math.floor(h)+"h"+(Math.round(h%1*60) ? String(Math.round(h%1*60)).padStart(2,"0") : "");
+const litros = ml => (ml/1000).toLocaleString("pt-BR")+" L";
+const pesoAtual = () => (doc("peso").lista || []).at(-1)?.kg ?? doc("perfil").pesoEstimado ?? null;
+// 35 ml por quilo, no máximo 4 L, em passos de 250 ml
+const metaAgua = () => pesoAtual() ? Math.min(4000, Math.round(pesoAtual()*35/250)*250) : 2500;
+function horasAgua(){
+  const n = Math.ceil(metaAgua()/500), passo = Math.round(630/Math.max(1,n-1));
+  return Array.from({length:n}, (_,i) => hhmm(510 + i*passo));
+}
+// a web não lê o uso do celular: só dá pra saber quando este app foi usado
+function checarSono(){
+  const t = doc("visto").t; if(!t) return;
+  const de = new Date(t), ate = new Date(), fora = (ate - de)/36e5;
+  const noite = de.getHours() >= 19 || de.getHours() < 5, manha = ate.getHours() >= 4 && ate.getHours() < 14;
+  if(fora >= 3 && fora <= 18 && noite && manha && !(doc("sono").lista||[]).some(x => x.data === iso()))
+    sugestao = {de:hhmm(de.getHours()*60+de.getMinutes()), ate:hhmm(ate.getHours()*60+ate.getMinutes())};
+}
+let ultimoVisto = 0;
+function marcarVisto(sempre){
+  if(!pronto || (!sempre && Date.now()-ultimoVisto < 60000)) return;
+  ultimoVisto = Date.now(); dados.visto = {t:ultimoVisto}; gravar("visto", dados.visto);
+}
+function calendario(){
+  const d = iso().replaceAll("-",""), carimbo = new Date().toISOString().replace(/[-:]|\.\d+/g,"");
+  const evento = (id,hora,titulo) => ["BEGIN:VEVENT","UID:plano-"+id+"@meuplano","DTSTAMP:"+carimbo,"DTSTART:"+d+"T"+hora.replace(":","")+"00","DURATION:PT10M","RRULE:FREQ=DAILY;COUNT=33","SUMMARY:"+titulo,"BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+titulo,"TRIGGER:PT0M","END:VALARM","END:VEVENT"].join("\r\n");
+  return ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//meuplano//PT-BR",...HORARIOS.map(([id,h,n]) => evento(id,h,n)),...horasAgua().map((h,i) => evento("agua"+i,h,"Beber 500 ml de água")),"END:VCALENDAR"].join("\r\n");
+}
+
 function diasSemFumar(){
   const d = doc("perfil").parou;
   return d ? Math.max(0, Math.round((new Date(iso()) - new Date(d)) / 864e5)) : null;
@@ -147,13 +181,21 @@ function diasSemFumar(){
 const telas = {
   hoje(){
     const agora = new Date(), dia = doc("dia-"+iso()), feitos = dia.feitos || {}, agua = dia.agua || 0;
-    const [almoco, jantar] = SEMANA[agora.getDay()];
-    const fumo = diasSemFumar();
+    const [almoco, jantar] = SEMANA[agora.getDay()], pratos = {cafe:"cafe", manha:"manha", almoco, lanche:"lanche", jantar};
+    const fumo = diasSemFumar(), m = agora.getHours()*60 + agora.getMinutes();
+    const prox = HORARIOS.find(([id,h]) => !feitos[id] && min(h) >= m - 45);
+    const devia = Math.min(metaAgua(), horasAgua().filter(h => min(h) <= m).length*500);
+    const noite = (doc("sono").lista || []).find(x => x.data === iso());
     return `<h1>${DIAS[agora.getDay()]}</h1><p class="sub">${agora.toLocaleDateString("pt-BR",{day:"numeric",month:"long"})}</p>
-    <div class="stats">${stat(fumo ?? "–", fumo === null ? "dias sem fumar: informe a data em Progresso" : "dias sem fumar")}${stat((agua/1000).toLocaleString("pt-BR")+" L","de 2,5 L de água")}</div>
+    <div class="stats">${stat(litros(agua), "de "+litros(metaAgua())+" de água")}${stat(noite ? horas(noite.h) : "–", "de sono (estimado)")}${stat(prox ? prox[1] : "–", prox ? "próxima: "+prox[2].toLowerCase() : "refeições de hoje encerradas")}${stat(fumo ?? "–", "dias sem fumar")}</div>
     <div class="seg"><button class="primary" data-acao="agua" data-v="500">+ 500 ml de água</button><button data-acao="agua" data-v="-500" style="flex:0 0 auto">Desfazer</button></div>
-    ${h2("Refeições","accent")}<div class="card">${[["Café","cafe"],["Almoço",almoco],["Lanche","lanche"],["Jantar",jantar]].map(([r,p],i)=>check("ref"+i, PRATOS[p][0], feitos[i], `<b>${r}</b>${PRATOS[p][1]}`, "", "refeicao")).join("")}</div>
-    ${h2("Movimento","extra")}<div class="card">${check("caminhada","extra",dia.caminhou,"Caminhada de 20 minutos","","caminhada")}</div>`;
+    ${agua < devia ? `<p class="note">A esta hora o ideal era ter bebido ${litros(devia)}.</p>` : ""}
+    ${h2("Refeições","accent","das 8h45 às 19h")}<div class="card">${HORARIOS.map(([id,h,n]) => check("ref"+id, PRATOS[pratos[id]][0], feitos[id], `<b>${h} · ${n}</b>${PRATOS[pratos[id]][1]}`, "", "refeicao")).join("")}</div>
+    ${h2("Movimento","extra")}<div class="card">${check("caminhada","extra",dia.caminhou,"Caminhada de 20 minutos","","caminhada")}</div>
+    ${h2("Sono","fruta", noite ? noite.de+" às "+noite.ate : "")}<div class="card">${sugestao ? `<div class="field">Você ficou fora do app das ${sugestao.de} às ${sugestao.ate}. Se foi seu sono, confira e salve.</div>` : ""}
+    <form data-form="sono"><div class="field"><label for="sono-de">Larguei o celular às</label><input type="time" id="sono-de" value="${sugestao?.de || ""}" required></div><div class="field"><label for="sono-ate">Voltei a usar às</label><input type="time" id="sono-ate" value="${sugestao?.ate || ""}" required></div><div class="form"><button class="primary">Salvar sono</button></div></form></div>
+    ${h2("Lembretes","carb")}<div class="card"><div class="field"><label>Água, 500 ml por vez</label>${horasAgua().join(" · ")}</div><div class="field"><label>Refeições</label>${HORARIOS.map(x => x[1]).join(" · ")}</div>${baixar ? `<div class="form"><button class="primary" data-acao="lembretes">Baixar lembretes pro calendário</button></div>` : ""}</div>
+    <p class="note" id="recado">${baixar ? "Abra o arquivo baixado e adicione os eventos ao calendário. Se o celular não aceitar, crie alarmes no relógio nesses horários." : "Crie alarmes no relógio do celular nesses horários."}</p>`;
   },
   compras(){
     const marc = doc("compras-"+periodo).marcados || {}, meus = (doc("meus").itens || []).filter(i => i.periodo === periodo);
@@ -177,7 +219,7 @@ const telas = {
     const hoje = new Date().getDay();
     const prato = (r,p) => `<details style="--c:var(--${PRATOS[p][0]})" id="d-${r}-${p}"><summary><span>${r}</span>${PRATOS[p][1]}</summary><p>${PRATOS[p][2]}</p></details>`;
     return `<h1>Cardápio</h1><p class="sub">Só frango, carne e ovo. Toque num prato pra ver como fazer.</p>
-    ${h2("Todo dia","fruta")}<div class="card">${prato("Café","cafe")}${prato("Lanche","lanche")}</div>
+    ${h2("Todo dia","fruta")}<div class="card">${prato("Café","cafe")}${prato("Lanche da manhã","manha")}${prato("Lanche","lanche")}</div>
     ${[1,2,3,4,5,6,0].map(d => h2(DIAS[d], d===hoje?"accent":"line", d===hoje?"hoje":"")+`<div class="card">${prato("Almoço",SEMANA[d][0])}${prato("Jantar",SEMANA[d][1])}</div>`).join("")}
     <p class="note">Pra semana corrida: no domingo, cozinhe o feijão, desfie o frango e refogue a carne moída. Guarde em potes.</p>`;
   },
@@ -188,8 +230,9 @@ const telas = {
     const fumo = diasSemFumar(), poupado = fumo !== null && p.porDia ? fumo*p.porDia : null;
     const campo = (id, rotulo, tipo, valor) => `<div class="field"><label for="${id}">${rotulo}</label><input type="${tipo==="date"?"date":"text"}" ${tipo==="number"?'inputmode="decimal"':""} id="${id}" data-perfil="${id}" value="${esc(valor ?? "")}" ${tipo==="date"?`max="${iso()}"`:""} ${pronto?"":"disabled"}></div>`;
     return `<h1>Progresso</h1><p class="sub">Pese uma vez por semana, de manhã.</p>
-    <div class="stats">${stat(pesos.length ? pesos.at(-1).kg.toLocaleString("pt-BR")+" kg" : "–","peso atual")}${stat(dif === null ? "–" : (dif>0?"+":"")+dif.toLocaleString("pt-BR",{maximumFractionDigits:1})+" kg","desde o primeiro registro")}${stat(fumo ?? "–","dias sem fumar")}${stat(poupado === null ? "–" : reais(poupado),"que não virou cigarro")}</div>
+    <div class="stats">${stat(pesoAtual() ? pesoAtual().toLocaleString("pt-BR")+" kg" : "–", pesos.length ? "peso atual" : "peso estimado, anote o real")}${stat(dif === null ? "–" : (dif>0?"+":"")+dif.toLocaleString("pt-BR",{maximumFractionDigits:1})+" kg","desde o primeiro registro")}${stat(fumo ?? "–","dias sem fumar")}${stat(poupado === null ? "–" : reais(poupado),"que não virou cigarro")}</div>
     ${h2("Peso","prot")}<div class="card"><form class="form" data-form="peso"><input type="text" inputmode="decimal" id="novo-peso" placeholder="Peso de hoje (kg)" aria-label="Peso de hoje em quilos" required><button class="primary">Anotar</button></form>${pesos.slice(-8).reverse().map(x => `<div class="row"><span class="txt">${br(x.data)}</span><span class="qty">${x.kg.toLocaleString("pt-BR")} kg</span><button class="link" data-acao="apagar-peso" data-v="${x.data}">apagar</button></div>`).join("")}</div>
+    ${(() => { const l = (doc("sono").lista || []).slice(-7); return h2("Sono","fruta", l.length ? "média "+horas(l.reduce((t,x) => t+x.h,0)/l.length) : "")+`<div class="card">${l.length ? [...l].reverse().map(x => `<div class="row"><span class="txt">${br(x.data)}<br><span class="qty">${x.de} às ${x.ate}</span></span><span class="qty">${horas(x.h)}</span></div>`).join("") : `<div class="row"><span class="qty">Anote o sono na aba Hoje.</span></div>`}</div>`; })()}
     ${h2("Dinheiro deste mês","carb", p.orcamento ? "sobram "+reais(p.orcamento-total) : "gasto "+reais(total))}<div class="card">${campo("orcamento","Quanto quer gastar no mês (R$)","number",p.orcamento)}<form class="form" data-form="gasto"><input type="text" inputmode="decimal" id="gasto-valor" placeholder="Valor (R$)" aria-label="Valor do gasto" required><input type="text" id="gasto-desc" placeholder="Com o quê?" aria-label="Descrição do gasto" maxlength="60"><button class="primary">Anotar gasto</button></form>${doMes.slice(-10).reverse().map(g => `<div class="row"><span class="txt">${esc(g.desc || "Gasto")}<br><span class="qty">${br(g.data)}</span></span><span class="qty">${reais(g.valor)}</span><button class="link" data-acao="apagar-gasto" data-v="${esc(g.id)}">apagar</button></div>`).join("")}</div>
     ${h2("Sem cigarro","verde")}<div class="card">${campo("parou","Dia em que parou de fumar","date",p.parou)}${campo("porDia","Quanto gastava por dia (R$)","number",p.porDia)}</div>
     <p class="note">Antes de treino pesado, faça um check-up de pressão, glicose e colesterol. O cardápio é um ponto de partida (cerca de 2.000 a 2.200 kcal) e não substitui nutricionista.</p>`;
@@ -201,18 +244,20 @@ function desenhar(){
   const digitado = [...$("#tela").querySelectorAll("form input, form select")].map(i => [i.id, i.value]);
   const abertos = [...$("#tela").querySelectorAll("details[open]")].map(d => d.id);
   $("#tela").innerHTML = telas[aba]();
-  digitado.forEach(([id,v]) => { const e = document.getElementById(id); if(e) e.value = v; });
+  digitado.forEach(([id,v]) => { const e = document.getElementById(id); if(e && v) e.value = v; });
   abertos.forEach(id => { const e = document.getElementById(id); if(e) e.open = true; });
   if(foco) document.getElementById(foco)?.focus({preventScroll:true});
   $("#nav").innerHTML = ABAS.map(([id,n]) => `<button data-aba="${id}" id="aba-${id}" ${id===aba?'aria-current="page"':""}>${n}</button>`).join("");
 }
 
 document.addEventListener("click", e => {
+  marcarVisto();
   const b = e.target.closest("button"); if(!b) return;
   if(b.dataset.aba){ aba = b.dataset.aba; desenhar(); $("#main").scrollTop = 0; return; }
   const {acao, v} = b.dataset; if(!acao) return;
   e.preventDefault();
   const dia = "dia-"+iso();
+  if(acao === "lembretes") baixar.save({filename:"lembretes.ics", data:calendario()}).catch(err => { if(err?.code !== "declined") $("#recado").textContent = "Não consegui baixar aqui. Crie alarmes no relógio nesses horários."; });
   if(acao === "periodo"){ periodo = v; desenhar(); }
   if(acao === "agua") salvar(dia, {agua: Math.max(0, (doc(dia).agua||0) + Number(v))});
   if(acao === "limpar") salvar("compras-"+periodo, {marcados:{}});
@@ -251,6 +296,12 @@ document.addEventListener("submit", e => {
     limpar("desp-nome","desp-qtd");
     salvar("despensa", {itens:[...(doc("despensa").itens||[]), {id:"d"+Date.now(), nome, qtd, tipo}]});
   }
+  if(f === "sono"){
+    const de = val("sono-de"), ate = val("sono-ate"); if(!de || !ate) return;
+    const h = ((min(ate) - min(de) + 1440) % 1440) / 60; if(!h) return;
+    sugestao = null; limpar("sono-de","sono-ate");
+    salvar("sono", {lista:[...(doc("sono").lista||[]).filter(x => x.data !== iso()), {data:iso(), de, ate, h}].slice(-60)});
+  }
   if(f === "peso"){
     const kg = num(val("novo-peso")); if(!kg) return;
     limpar("novo-peso");
@@ -270,11 +321,12 @@ function usarAparelho(){
   const CHAVE = "plano-alimentar";
   try{ dados = JSON.parse(localStorage.getItem(CHAVE)) || {}; }catch{ dados = {}; }
   gravar = () => { try{ localStorage.setItem(CHAVE, JSON.stringify(dados)); }catch{ avisar("Não consegui salvar neste aparelho."); } };
-  pronto = true; avisar("Seus dados ficam salvos só neste aparelho."); desenhar();
+  pronto = true; avisar("Seus dados ficam salvos só neste aparelho."); checarSono(); marcarVisto(true); desenhar();
 }
 
 async function iniciar(){
   desenhar();
+  window.claude?.use?.("downloads").then(d => { baixar = d; desenhar(); }, () => {});
   if(!window.claude?.use) return usarAparelho();
   const demora = setTimeout(() => avisar("Está demorando pra carregar. Confira a internet e abra de novo."), 10000);
   const falhou = () => { clearTimeout(demora); pronto = false; avisar("Não consegui carregar seus dados. Confira a internet e abra de novo."); desenhar(); };
@@ -301,14 +353,19 @@ async function iniciar(){
       if(snap.metadata?.fromCache && !snap.docs.length) return;
       dados = {...lido, ...fila};
       clearTimeout(demora);
-      if(!pronto){ pronto = true; avisar(""); }
+      if(!pronto){ pronto = true; avisar(""); checarSono(); marcarVisto(true); }
       desenhar();
     }, falhou);
   }catch{ falhou(); }
 }
 
 // atualiza o dia se o app ficou aberto
-document.addEventListener("visibilitychange", () => { if(!document.hidden) desenhar(); });
+document.addEventListener("visibilitychange", () => {
+  if(document.hidden) return marcarVisto(true);
+  if(pronto){ checarSono(); marcarVisto(true); }
+  desenhar();
+});
+setInterval(() => { if(!document.hidden && !document.activeElement?.matches("input,select")) desenhar(); }, 60000);
 iniciar();
 </script>
 </body>
