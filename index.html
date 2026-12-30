@@ -108,7 +108,7 @@ nav button[aria-current=page]{color:var(--accent);border-bottom-color:var(--acce
 const GRUPOS = {prot:"Proteínas",carb:"Carboidratos",verde:"Legumes e frutas",merc:"Mercearia e bebidas",hig:"Higiene",limp:"Limpeza da casa",extra:"Outros"};
 const grupoDe = g => ({prot:"prot",carb:"carb",fib:"carb",fruta:"verde",verde:"verde",merc:"merc",hig:"hig",limp:"limp"})[g] || "extra";
 const LISTA_INICIAL = [
-  ["frango","prot","Frango (peito e sobrecoxa)","5 kg"],["moida","prot","Carne moída (patinho)","2,5 kg"],["bife","prot","Carne em bife","1,5 kg"],["ovos","prot","Ovos","3 cartelas de 30"],["iogurte","prot","Iogurte natural","8 potes (1 semana)"],["presunto","prot","Presunto","200 g (1 semana)"],["queijo","prot","Queijo","200 g (1 semana)"],
+  ["frango","prot","Frango (peito e sobrecoxa)","4 kg"],["moida","prot","Carne moída (patinho)","2 kg"],["bife","prot","Carne em bife","1 kg"],["ovos","prot","Ovos","3 cartelas de 30"],["iogurte","prot","Iogurte natural","8 potes (1 semana)"],["presunto","prot","Presunto","200 g (1 semana)"],["queijo","prot","Queijo","200 g (1 semana)"],
   ["arroz","carb","Arroz","2 kg"],["pao","carb","Pão integral (congele)","3 pacotes"],["raiz","carb","Batata-doce e mandioca","1,5 kg (1 semana)"],
   ["feijao","fib","Feijão","2 kg"],["aveia","fib","Aveia","1 kg"],
   ["banana","fruta","Banana","14"],["maca","fruta","Maçã","6"],["mamao","fruta","Mamão","1"],
@@ -146,8 +146,8 @@ function acabou(id){
 function tirar(id, fora){ salvar("lista", {itens: listaCompras().map(i => i.id === id ? {...i, fora} : i)}); }
 // cerca de 2.000 kcal por dia; pesos da comida já pronta
 // proteína do almoço e do jantar em cada dia (domingo = 0)
-const SEMANA = [["carne em bife","o que sobrou"],["frango grelhado","omelete de 3 ovos"],["carne moída","frango desfiado"],["frango ensopado","omelete de 3 ovos"],
-  ["carne em bife","frango desfiado"],["frango grelhado","omelete de 3 ovos"],["frango assado","omelete de 3 ovos"]];
+const SEMANA = [["carne em bife","o que sobrou"],["frango grelhado","omelete de 3 ovos"],["carne moída","omelete de 3 ovos"],["frango ensopado","omelete de 3 ovos"],
+  ["carne em bife","omelete de 3 ovos"],["frango grelhado","omelete de 3 ovos"],["frango assado","omelete de 3 ovos"]];
 const maiuscula = t => t.charAt(0).toUpperCase()+t.slice(1);
 const porcao = p => p.startsWith("omelete") || p.startsWith("o que") ? maiuscula(p) : "150 g de "+p;
 const REFEICOES = {
