@@ -98,6 +98,7 @@ const LISTA_INICIAL = [
 ].map(([id,g,nome,qtd]) => ({id,g,nome,qtd}));
 const listaCompras = () => doc("lista").itens || LISTA_INICIAL;
 const emCasa = () => doc("despensa").itens || [];
+let confirmando = null;   // item esperando o "acabou mesmo?"
 let ultimo = null;   // última compra marcada, pra poder desfazer
 function comprar(id){
   const item = listaCompras().find(i => i.id === id); if(!item) return;
@@ -260,8 +261,8 @@ const telas = {
   },
   despensa(){
     const itens = doc("despensa").itens || [];
-    const grupo = (tipo,nome,cor) => { const l = itens.filter(i => i.tipo === tipo); return l.length ? h2(nome,cor)+`<div class="card">${l.map(i => `<div class="row"><span class="txt">${esc(i.nome)}${i.qtd?`<br><span class="qty">${esc(i.qtd)}</span>`:""}</span><button data-acao="acabou" data-v="${esc(i.id)}">Acabou</button></div>`).join("")}</div>` : ""; };
-    return `<h1>O que tem em casa</h1><p class="sub">Acabou alguma coisa? Toque em <b>Acabou</b> e ela vai pra lista de compras.</p>
+    const grupo = (tipo,nome,cor) => { const l = itens.filter(i => i.tipo === tipo); return l.length ? h2(nome,cor)+`<div class="card">${l.map(i => `<div class="row"><span class="txt">${esc(i.nome)}${i.qtd?`<br><span class="qty">${esc(i.qtd)}</span>`:""}</span>${confirmando === i.id ? `<button class="primary" data-acao="confirmar-acabou" data-v="${esc(i.id)}">Sim, acabou</button><button data-acao="cancelar-acabou">Não</button>` : `<button data-acao="acabou" data-v="${esc(i.id)}">Acabou</button>`}</div>`).join("")}</div>` : ""; };
+    return `<h1>O que tem em casa</h1><p class="sub">Acabou alguma coisa? Toque em <b>Acabou</b>, confirme, e ela vai pra lista de compras.</p>
     ${grupo("comida","Comida","fib")}${grupo("limpeza","Limpeza e casa","extra")}
     ${h2("Tem mais alguma coisa?","accent")}<div class="card"><form class="form" data-form="despensa"><input type="text" id="desp-nome" placeholder="Escreva aqui" aria-label="Nome do item" maxlength="60" required><button class="primary">Anotar</button></form></div>`;
   },
@@ -315,7 +316,7 @@ function desenhar(){
 document.addEventListener("click", e => {
   marcarVisto();
   const b = e.target.closest("button"); if(!b) return;
-  if(b.dataset.aba){ aba = b.dataset.aba; desenhar(); $("#main").scrollTop = 0; return; }
+  if(b.dataset.aba){ confirmando = null; aba = b.dataset.aba; desenhar(); $("#main").scrollTop = 0; return; }
   const {acao, v} = b.dataset; if(!acao) return;
   e.preventDefault();
   const dia = "dia-"+iso();
@@ -330,7 +331,9 @@ document.addEventListener("click", e => {
   if(acao === "voltar") tirar(v, false);
   if(acao === "agua") salvar(dia, {agua: Math.max(0, (doc(dia).agua||0) + Number(v))});
   if(acao === "apagar-item") salvar("lista", {itens: listaCompras().filter(i => i.id !== v)});
-  if(acao === "acabou") acabou(v);
+  if(acao === "acabou"){ confirmando = v; desenhar(); }
+  if(acao === "confirmar-acabou"){ confirmando = null; acabou(v); }
+  if(acao === "cancelar-acabou"){ confirmando = null; desenhar(); }
   if(acao === "apagar-peso") salvar("peso", {lista: doc("peso").lista.filter(i => i.data !== v)});
   if(acao === "apagar-gasto") salvar("gastos", {lista: doc("gastos").lista.filter(i => i.id !== v)});
 });
